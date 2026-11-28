@@ -795,6 +795,7 @@ Use a name to run an example directly and return its exit status:
 ./demo separators
 ./demo wizard
 ./demo screen
+./demo containers
 NO_COLOR=1 ./demo checkbox
 ```
 
@@ -814,7 +815,8 @@ ordinary sub-tab and tabs, with column headers of its own; `keybinding` shows a 
 in columns, with a check, and a key on its own. `nested` demonstrates four levels,
 parent counts, tail ordering, separators inside and between groups, and
 Left/Right group jumps at depth 2; `separators` demonstrates dividers in a
-single-select list without groups.
+single-select list without groups. `containers` opens a tab bar inside a
+left column inside a root tab.
 
 `examples/wizard.sh` asks two `pick_multiselect` steps and a `pick_select`
 review. Enter moves to the next step; Shift+Tab (bound through
