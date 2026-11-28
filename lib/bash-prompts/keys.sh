@@ -4,7 +4,7 @@
 pick_hint() {
     # $1 = width; fills PICK_HINT with the active bindings, wrapped to width.
     # Verbs follow the PICK_KEY_HELP order set by pick_prepare_keys.
-    local cols=$1 i seg line= verbs help move=move turn=value
+    local cols=$1 i seg line= verbs help move=move turn=value depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS
     if [[ -n $PICK_FIELD ]]; then PICK_HINT=('Enter save  Esc cancel'); return 0; fi
     help=("${PICK_KEY_HELP[@]}")
     if ((PICK_CONFIRMING)); then
@@ -32,7 +32,7 @@ pick_hint() {
             elif [[ ${help[9]} != off ]]; then verbs[9]=${verbs[8]}; fi
         fi
     else verbs=(up down prev next prev next - - toggle - all none submit back cancel); fi
-    if ((${#PICK_TAB_GROUPS[@]} && PICK_ON_TABS != 1 && !PICK_CONFIRMING)); then
+    if ((depth && level != 1 && !PICK_CONFIRMING)); then
         # Esc leaves for the tabs here, whatever it is bound to.
         for ((i=0; i<${#help[@]}; i++)); do
             seg=/${help[i]}/
@@ -44,25 +44,27 @@ pick_hint() {
         verbs[${#verbs[@]}]=tabs
         help[${#help[@]}]=Esc
         # Prev value leaves for the column of left tabs too.
-        if ((PICK_SIDE_LEVEL && !PICK_ON_TABS)) && [[ ${help[6]} != off ]]; then
+        if ((!level)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == side && ${help[6]} != off ]]; then
             help[${#help[@]} - 1]="${help[6]}/Esc"
             verbs[6]=-
             [[ ${verbs[7]} == - ]] || verbs[7]=$turn
         fi
     fi
-    if ((PICK_ON_TABS && !PICK_CONFIRMING)); then
+    if ((level && !PICK_CONFIRMING)); then
         turn=tab
         verbs[2]=-; verbs[3]=-; verbs[4]=-; verbs[5]=-; verbs[6]=prev; verbs[7]=next; verbs[8]=-; verbs[9]=-
         [[ $PICK_MODE != single ]] || verbs[12]=-
         # The left column goes up and down, and opens its tab to the right;
         # its submit item submits instead.
-        if ((PICK_SIDE_LEVEL && PICK_ON_TABS == PICK_SIDE_LEVEL)); then move=tab; verbs[6]=-; verbs[7]=open; fi
-        if ((PICK_SIDE_LEVEL && PICK_ON_TABS == PICK_SIDE_LEVEL && PICK_SIDE_SUBMIT)); then
-            verbs[7]=-
-            verbs[8]=submit
-            if [[ ${help[9]} != off ]]; then
-                [[ ${help[8]} == off ]] && help[8]=${help[9]} || help[8]="${help[8]}/${help[9]}"
-                help[9]=off
+        if [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side ]]; then
+            move=tab; verbs[6]=-; verbs[7]=open
+            if pick_at_side_submit; then
+                verbs[7]=-
+                verbs[8]=submit
+                if [[ ${help[9]} != off ]]; then
+                    [[ ${help[8]} == off ]] && help[8]=${help[9]} || help[8]="${help[8]}/${help[9]}"
+                    help[9]=off
+                fi
             fi
         fi
     fi

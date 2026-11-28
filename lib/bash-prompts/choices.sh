@@ -185,23 +185,13 @@ pick_missing_names() {
 
 pick_row_names() {
     # $1 = row, $2 = other rows; sets PICK_DEPNAMES to the labels of the
-    # others, with the page of those shown elsewhere: its tab, then its
-    # sub-tab and its left tab after colons.
-    local j page side where IFS=' '
+    # others, with the entry path of those shown on another page.
+    local j page here=${PICK_ITEM_PAGE[$1]:-0} IFS=' '
     PICK_DEPNAMES=
     for j in $2; do
         PICK_DEPNAMES="${PICK_DEPNAMES:+$PICK_DEPNAMES, }${PICK_LABEL[j]}"
-        ((${#PICK_PAGES[@]})) || continue
-        pick_page_of "$j"
-        page=$PICK_PAGE_OF
-        pick_page_of "$1"
-        ((page != PICK_PAGE_OF)) || continue
-        where=${PICK_GLABEL[${PICK_PAGES[page]}]}
-        side=${PICK_PAGE_SIDE[page]}
-        ((!side || !PICK_TAB_SUBS[PICK_PAGE_TAB[page]])) || where="${PICK_GLABEL[side]}: $where"
-        ((!side && !PICK_TAB_SUBS[PICK_PAGE_TAB[page]])) ||
-            where="${PICK_GLABEL[${PICK_TAB_GROUPS[${PICK_PAGE_TAB[page]}]}]}: $where"
-        PICK_DEPNAMES="$PICK_DEPNAMES ($where)"
+        page=${PICK_ITEM_PAGE[j]:-0}
+        ((page == here)) || PICK_DEPNAMES="$PICK_DEPNAMES (${PICK_PAGE_NAME[page]})"
     done
 }
 
@@ -216,51 +206,6 @@ pick_edit_row() {
     local idx=${PICK_FOCUS[PICK_CURSOR]}
     if [[ -n ${PICK_EDIT[idx]-} ]]; then pick_edit_value "$idx"
     else pick_next_value; fi
-}
-
-pick_tab_action() {
-    # With the focus on the tabs or the sub-tabs, Left and Right move between
-    # them, and an action on a row goes to the rows first. Esc leaves the
-    # rows for the sub-tabs, if any, and the sub-tabs for the tabs, whatever
-    # it is bound to. The column of left tabs moves with Up and Down instead,
-    # and Right opens its tab; Left leaves the rows for it, so values there
-    # turn only one way, and Esc leaves the column for the bars above. Its
-    # submit item submits on Toggle and Edit.
-    if [[ $PICK_PRESSED == Esc ]] && ((${#PICK_TAB_GROUPS[@]} && PICK_ON_TABS != 1)); then
-        PICK_KEY_ACTION=leave
-        return 0
-    fi
-    if ((!PICK_ON_TABS)); then
-        [[ $PICK_KEY_ACTION != prev_value ]] || ((!PICK_SIDE_LEVEL)) || PICK_KEY_ACTION=leave
-        return 0
-    fi
-    if ((PICK_SIDE_LEVEL && PICK_ON_TABS == PICK_SIDE_LEVEL)); then
-        case $PICK_KEY_ACTION in
-            up) PICK_KEY_ACTION=side_prev ;;
-            down) PICK_KEY_ACTION=side_next ;;
-        esac
-        if ((PICK_SIDE_SUBMIT)); then
-            case $PICK_KEY_ACTION in
-                toggle|edit) PICK_KEY_ACTION=submit ;;
-                prev_value|next_value|prev_group|next_group) PICK_KEY_ACTION= ;;
-            esac
-            return 0
-        fi
-        case $PICK_KEY_ACTION in
-            prev_value) PICK_KEY_ACTION= ;;
-            next_value|toggle|edit) PICK_KEY_ACTION=open ;;
-            prev_group|next_group) PICK_ON_TABS=0 ;;
-            submit) [[ $PICK_MODE != single ]] || PICK_KEY_ACTION=open ;;
-        esac
-        return 0
-    fi
-    case $PICK_KEY_ACTION in
-        prev_value) PICK_KEY_ACTION=prev_bar ;;
-        next_value) PICK_KEY_ACTION=next_bar ;;
-        toggle|edit) PICK_KEY_ACTION=down ;;
-        prev_group|next_group) PICK_ON_TABS=0 ;;
-        submit) [[ $PICK_MODE != single ]] || PICK_KEY_ACTION=down ;;
-    esac
 }
 
 pick_page_action() {

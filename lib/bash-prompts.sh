@@ -8,8 +8,14 @@
 #   PICK_LABEL[i]   display text.
 #   PICK_NOTE[i]    optional muted text after the label, such as a status.
 #   PICK_GROUP[i]   group ID, or single-level text without group definitions.
-#   PICK_GROUP_ID / PICK_GROUP_LABEL / PICK_GROUP_PARENT: parallel group
-#     definitions; an empty parent is the root, an unset label uses the ID.
+#   PICK_GROUP_ID / PICK_GROUP_LABEL / PICK_GROUP_PARENT / PICK_GROUP_LAYOUT:
+#     parallel group definitions; empty parent is the root, unset label uses ID.
+#   PICK_GROUP_LAYOUT: empty or inline shows rows and headers. tabs makes its
+#     child groups tabs. side makes its children section headers and their
+#     children left tabs. A container owns the root or a tab or left-tab entry,
+#     not a section or a group among the rows. Each path has up to 4 containers
+#     including the root. Items belong on inline pages, not in containers or
+#     directly in side sections. A nonempty layout overrides the legacy lists.
 #   PICK_MAX_GROUP_DEPTH: maximum parent-chain depth (default 8).
 #   PICK_GROUP_JUMP_DEPTH: structural depth targeted by prev/next group
 #     jumps (default 1; root groups are depth 1).
@@ -22,21 +28,15 @@
 #   PICK_STATE[i]   0/1 selected state: input/output for pick_multiselect.
 #   PICK_VALUE      single selection input/output ID; unset starts at first row.
 #   PICK_PROMPT     one line shown above the list; unset uses a generic title.
-#   PICK_TABS       1 shows the root groups as tabs below the prompt.
-#   PICK_TAB        active tab's group ID: input/output; an unknown or unset
-#     ID starts at the first tab. On a tab with sub-tabs, the active sub-tab's,
-#     and on a column of left tabs, the active left tab's.
-#   PICK_SUBTABS    root group IDs whose child groups show as sub-tabs.
-#   PICK_LEFTTABS   1 shows tabs in a column left of their rows, in place of
-#     PICK_TABS: the child groups of each root group, under its label. The
-#     rows of the active one show in a panel beside the column, titled with
-#     its label. PICK_TAB names it. PICK_SUBMIT_TAB shows as the last item of
-#     the column, without a panel even while focused, and submits on Toggle
-#     or Edit. Otherwise
-#     the IDs of tabs and sub-tabs whose page is such a column, of the child
-#     groups of their child groups, without a submit item.
-#   PICK_LEFTTABS_FRAME 1 also frames the column and the panel of PICK_LEFTTABS
-#     at 1, with PICK_PROMPT on the top border.
+#   PICK_TABS       1 makes the root a tabs container.
+#   PICK_LEFTTABS   1 makes the root a side container in place of PICK_TABS.
+#     Otherwise, a legacy list of root tab or sub-tab IDs that hold columns.
+#   PICK_LEFTTABS_FRAME 1 also frames a root side container, with PICK_PROMPT
+#     on the top border.
+#   PICK_TAB        input: a group ID on the path to a page, opening its first
+#     page if no entry is remembered. Unknown IDs start at the first page.
+#     Output: the active page's group ID.
+#   PICK_SUBTABS    legacy list of root tab IDs that hold tabs.
 # Value rows (pick_choices) additionally use:
 #   PICK_VALUES[i]  comma-separated values; a row always holds one of them.
 #   PICK_CURRENT[i] value the row starts from; unset uses the first value.
@@ -63,8 +63,9 @@
 #     It may set PICK_CHOICE of any row, which an edit row keeps as if it had
 #     been entered, and PICK_LABEL_STYLE; the rows then settle again and show
 #     again. Its own changes do not run it again.
-#   PICK_SUBMIT_TAB group ID of a root group without items, shown as the last
-#     tab with a Submit and a Cancel action.
+#   PICK_SUBMIT_TAB empty root group shown as the last entry: a tab with
+#     Submit and Cancel rows, or a side item with no page that submits on
+#     Toggle or Edit.
 #   PICK_CONFIRM_PROMPT when set, submission first opens a screen with this
 #     title that lists the rows that change and asks to submit or go back.
 #   PICK_REVIEW     function run before that screen opens; reads PICK_RESULT. A
@@ -91,7 +92,7 @@
 #   IDs referenced by PICK_DEPS must be nonempty, comma-free, and have no
 #   leading/trailing spaces or tabs. Display labels have no such token rule.
 #
-# pick_group <id> [label [parent-id]]: appends a group definition.
+# pick_group <id> [label [parent-id [layout]]]: appends a group definition.
 # pick_separator [before-id [label]]: appends a display-only separator.
 # pick_select: single choice; Up/Down moves focus, Submit returns its ID in
 #   PICK_VALUE. A provided initial ID must identify an included row.
@@ -151,14 +152,15 @@
 # movement.
 # Prev/next value and Toggle move a value row through its values. Edit runs its
 # edit function, and on other rows does what Toggle does; without Edit keys
-# Toggle edits. Both run an action in the submit tab. Up from the first row
-# focuses the sub-tabs, if any, then the tabs, where prev/next value move
-# between them; prev/next tab go through sub-tabs in turn. Esc leaves the
-# rows for the sub-tabs or tabs, and the sub-tabs for the tabs. Prev value and
-# Esc leave the rows for the column of left tabs, so values there turn one
-# way only; in the column Up/Down move between tabs, and next value, Toggle,
-# and Edit open the focused one. Inside a tab or sub-tab, Esc and Up from its
-# first tab leave the column for the bars, and prev/next tab move past it.
+# Toggle edits. Both run an action on a submit entry. In a tab bar the
+# prev/next value keys switch entries; Down, Toggle, and Edit go one level
+# in, and Up goes out. In a left column Up/Down switch entries, next value,
+# Toggle, and Edit go in, and Up from the first entry reaches its parent.
+# Up from the first row focuses the innermost tab bar; prev value from rows
+# focuses their left column instead, when that is the innermost container.
+# Esc goes out a level or follows its binding at the top. Prev/next tab steps
+# through root entries in order, expanding tabs at any depth; each side
+# container below the root is one step and reopens at its remembered entry.
 # All and Clear bindings apply only to multiselect and dependencies; tab
 # bindings only with PICK_TABS or PICK_LEFTTABS.
 # Back applies to every entry point but pick_run.
@@ -180,6 +182,7 @@ PICK_GROUP=()
 PICK_GROUP_ID=()
 PICK_GROUP_LABEL=()
 PICK_GROUP_PARENT=()
+PICK_GROUP_LAYOUT=()
 PICK_MAX_GROUP_DEPTH=8
 PICK_GROUP_JUMP_DEPTH=1
 PICK_WRAP_NAVIGATION=1
@@ -247,35 +250,23 @@ PICK_GLINKED=()
 PICK_GROW=()
 PICK_IGROUP=()
 PICK_ROOT=0
-PICK_TAB_GROUPS=()
-PICK_TAB_FIRST=()
-PICK_TAB_SUBS=()
-PICK_TAB_PAGE=()
-PICK_TAB_AT=0
-PICK_PAGES=()
-PICK_PAGE_TAB=()
-PICK_PAGE_SIDE=()
+PICK_LAYOUT_KIND=()
+PICK_ENTRIES=()
+PICK_ENTRY_AT=()
+PICK_ENTRY_OF=()
+PICK_ENTRY_POS=()
+PICK_FIRST_PAGE=()
+PICK_PAGE_NAME=()
+PICK_ITEM_PAGE=()
+PICK_PATH=()
+PICK_LAYOUT_FOCUS=0
+PICK_NAV_GROUPS=()
+PICK_NAV_UNIT=()
 PICK_PAGE_CURSOR=()
 PICK_PAGE_OFFSET=()
-PICK_PAGE_AT=0
-PICK_PAGE_OF=0
-PICK_CHILD_TABS=()
-PICK_SIDE_KIND=()
-PICK_SIDE_REF=()
-PICK_SIDE_AT=0
-PICK_SIDE_CELLS=0
-PICK_SIDE_SUBMIT=0
-PICK_SIDE_LEVEL=0
-PICK_SIDE_FIRST=0
-PICK_SIDE_LAST=0
-PICK_SIDE_PAGE=()
-PICK_UNIT_GROUPS=()
-PICK_UNIT_PAGES=()
-PICK_UNIT_AT=0
 PICK_BAR_LEFT=-1
 PICK_BAR_RIGHT=-1
 PICK_SUBMIT_GROUP=-1
-PICK_ON_TABS=0
 PICK_AT=0
 PICK_CONFIRMING=0
 PICK_CONFIRM_AT=0
@@ -367,7 +358,6 @@ PICK_FRAME_SPANS=()
 PICK_FRAME_LEFT=()
 PICK_FRAME_RIGHT=()
 PICK_FRAME_WIDTH=()
-PICK_WALLS=0
 PICK_ROW=
 PICK_ROW_STYLE=
 PICK_ROW_SPANS=
@@ -428,6 +418,7 @@ PICK_PRESSED=
 _BASH_PROMPTS_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || return 1
 source "$_BASH_PROMPTS_DIR/bash-prompts/core.sh" || return 1
 source "$_BASH_PROMPTS_DIR/bash-prompts/groups.sh" || return 1
+source "$_BASH_PROMPTS_DIR/bash-prompts/layouts.sh" || return 1
 source "$_BASH_PROMPTS_DIR/bash-prompts/selection.sh" || return 1
 source "$_BASH_PROMPTS_DIR/bash-prompts/choices.sh" || return 1
 source "$_BASH_PROMPTS_DIR/bash-prompts/confirm.sh" || return 1

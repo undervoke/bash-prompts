@@ -283,12 +283,12 @@ pick_frame_line() {
     local width=${PICK_FRAME_WIDTH[$1]:-$2} pad
     pick_clip "${PICK_FRAME[$1]}" "$width"
     pick_paint_line "$1"
-    [[ -n ${PICK_FRAME_WIDTH[$1]} ]] || return 0
+    [[ -n ${PICK_FRAME_WIDTH[$1]-} ]] || return 0
     # The ellipsis, measured as two cells for clipping, takes one like the
     # walls.
     pick_clip "${PICK_CLIPPED//…/.}" "$width"
     printf -v pad '%*s' "$((width - PICK_WIDTH))" ''
-    PICK_LINE=${PICK_FRAME_LEFT[$1]}$PICK_LINE$pad${PICK_FRAME_RIGHT[$1]}
+    PICK_LINE=${PICK_FRAME_LEFT[$1]-}$PICK_LINE$pad${PICK_FRAME_RIGHT[$1]-}
 }
 
 pick_emit_frame() {

@@ -21,109 +21,159 @@ pick_sticky() {
 
 pick_frame_row() {
     # $1 = text, $2 = style, $3 = spans: pairs of an offset and the role
-    # whose PICK_STYLE_* applies from there. The row goes inside PICK_WALLS
-    # frames, which span the width pick_render laid out, one column short of
-    # the terminal: a tab's heavy, then a sub-tab's light.
-    local n=${#PICK_FRAME[@]}
+    # whose PICK_STYLE_* applies from there. Writes at the frame cursor.
+    local n=$frame_at
     PICK_FRAME[n]=$1
     PICK_FRAME_STYLE[n]=${2-}
     PICK_FRAME_SPANS[n]=${3-}
-    PICK_FRAME_LEFT[n]=
-    PICK_FRAME_RIGHT[n]=
-    PICK_FRAME_WIDTH[n]=
-    ((PICK_WALLS)) || return 0
-    PICK_FRAME_WIDTH[n]=$((PICK_TCOLS - 1 - 4 * PICK_WALLS))
-    PICK_FRAME_LEFT[n]="$PICK_HEAVY_V "
-    PICK_FRAME_RIGHT[n]=" $PICK_HEAVY_V"
-    ((PICK_WALLS > 1)) || return 0
-    PICK_FRAME_LEFT[n]+="$PICK_BOX_V "
-    PICK_FRAME_RIGHT[n]=" $PICK_BOX_V${PICK_FRAME_RIGHT[n]}"
+    frame_at=$((n + 1))
+}
+
+pick_plan_width() {
+    # $1 = outer width. Partitions it from the outside in, and sets inner
+    # to the width left for page rows. A framed level resets bar indentation.
+    local width=$1 k pad=0 framed=0 panel
+    outer=0
+    for ((k=0; k<depth; k++)); do
+        layout_width[k]=$width
+        case ${layout_mode[k]} in
+            tabs) width=$((width - 4)); pad=0; framed=1 ;;
+            side)
+                panel=$width
+                if ((k == 0)) && [[ ${PICK_LEFTTABS_FRAME:-0} == 1 ]]; then outer=1; panel=$((width - 4)); fi
+                ((panel >= 40)) || return 1
+                pick_side_list "$k" "$panel"
+                width=$((panel - layout_cells[k] - 4))
+                pad=0; framed=1
+                ;;
+            bar) layout_indent[k]=$pad; pad=$((pad + 2)) ;;
+        esac
+    done
+    inner=$width
+    # Keep the historical geometry for up to two bars of folder tabs with
+    # an optional side panel at the end. New shapes reserve a usable page.
+    ((!extended || !framed || inner >= 12))
+}
+
+pick_plan_height() {
+    # $1 = height, $2 = outer width. Reserves bars, title, messages, hints,
+    # columns and spacers before deciding if the frames fit around the list.
+    local rows=$1 cols=$2 k extra=0 capacity
+    [[ $PICK_MODE != choices ]] || pick_value_column "$inner"
+    PICK_WRAPPED=()
+    msg_style=$PICK_MSG_STYLE
+    if [[ -n $PICK_MSG ]]; then pick_wrap "$PICK_MSG" "$cols"
+    elif [[ $PICK_MODE == choices && -z $PICK_FIELD ]] && ((PICK_AT >= 0)); then
+        # Show the focused row's note if it was clipped at this width.
+        msg_style=$PICK_STYLE_MUTED
+        pick_item_line "${PICK_FOCUS[PICK_CURSOR]}" "$PICK_CURSOR"
+        pick_clip "$PICK_ROW" "$inner"
+        [[ $PICK_CLIPPED == "$PICK_ROW" ]] || pick_wrap "$PICK_NOTES" "$cols"
+    fi
+    [[ -z $PICK_FIELD ]] || PICK_WRAPPED=("$PICK_FIELD" "${PICK_WRAPPED[@]}")
+
+    avail=$((rows - 1)) # Keep one row for the focused item.
+    show_title=0; show_columns=0; tab_spacer=0; spacer=0; msg_spacer=0
+    for ((k=0; k<depth; k++)); do
+        layout_head[k]=0
+        if [[ ${layout_mode[k]} == side ]]; then
+            layout_head[k]=1
+            extra=$((extra + 2))
+        elif ((avail > 0)); then
+            layout_head[k]=1
+            avail=$((avail - 1))
+            # A folder's label row is already reserved; add its other borders.
+            if [[ ${layout_mode[k]} == tabs ]]; then layout_head[k]=3; extra=$((extra + 3)); fi
+        elif [[ ${layout_mode[k]} == tabs ]]; then return 1; fi
+    done
+    if ((avail > 0)); then show_title=1; avail=$((avail - 1)); fi
+    msg_rows=${#PICK_WRAPPED[@]}
+    ((msg_rows <= avail)) || msg_rows=$avail
+    avail=$((avail - msg_rows))
+    hint_rows=${#PICK_HINT[@]}
+    ((hint_rows <= avail)) || hint_rows=$avail
+    avail=$((avail - hint_rows))
+    if [[ $PICK_MODE == choices ]] && ((PICK_HEADED && avail > 0)); then show_columns=1; avail=$((avail - 1)); fi
+    if ((avail > 0)); then spacer=1; avail=$((avail - 1)); fi
+    if ((msg_rows > 0 && avail > 0)); then msg_spacer=1; avail=$((avail - 1)); fi
+
+    # The root side frame uses the reserved title row and adds a bottom row.
+    avail=$((avail - extra - outer))
+    ((avail >= 0)) || return 1
+    if ((depth && avail > 0)) && [[ ${layout_mode[depth - 1]} == bar ]]; then
+        tab_spacer=1; avail=$((avail - 1))
+    fi
+    capacity=$((avail + 1 + show_columns + tab_spacer))
+    for ((k=depth - 1; k>=0; k--)); do
+        case ${layout_mode[k]} in
+            side)
+                ((show_title && capacity >= 3)) || return 1
+                layout_room[k]=$capacity
+                capacity=$((capacity + 2))
+                ;;
+            tabs) capacity=$((capacity + 4)) ;;
+            bar) capacity=$((capacity + layout_head[k])) ;;
+        esac
+    done
+}
+
+pick_plan_frame() {
+    # $1 = height, $2 = outer width. Degrades inner side panels first, then
+    # all folder tabs together. Reserves prefix slots for inside-out wrapping.
+    local k seen=0 extended=0
+    for ((k=0; k<depth; k++)); do
+        layout_mode[k]=${PICK_LAYOUT_KIND[${PICK_PATH[k]}]}
+        if [[ ${layout_mode[k]} == tabs ]]; then
+            layout_light[k]=$((seen > 0))
+            seen=$((seen + 1))
+            if ((seen > 2)); then extended=1; fi
+        elif ((k < depth - 1)); then extended=1; fi
+    done
+    while :; do
+        if pick_plan_width "$2" && pick_plan_height "$1" "$2"; then break; fi
+        for ((k=depth - 1; k>=0; k--)); do
+            [[ ${layout_mode[k]} == side ]] || continue
+            layout_mode[k]=bar
+            break
+        done
+        ((k < 0)) || continue
+        for ((k=0; k<depth; k++)); do layout_mode[k]=bar; done
+    done
+    frame_at=$show_title
+    for ((k=0; k<depth; k++)); do
+        layout_top[k]=$frame_at
+        frame_at=$((frame_at + layout_head[k]))
+    done
 }
 
 pick_render() {
-    # A pending interrupt means the terminal is already restored; build
-    # nothing so no further frame is composed for a dead screen.
+    # Composes a page and its containers, then paints once. An interrupt
+    # means the terminal is already restored and no new frame should start.
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
-    local rows cols h d total drow start end title counter avail show_tabs show_subs framed walls inner show_title show_columns tab_spacer msg_rows msg_style msg_spacer hint_rows spacer pinned g
-    local left=0 side=0 outer=0 show_lefts top n bare=$PICK_SIDE_SUBMIT
+    local rows cols width h d total drow title counter= pinned avail inner outer show_title show_columns
+    local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 k frame_at=0 content
+    local -a layout_mode=() layout_width=() layout_head=() layout_top=() layout_room=() layout_indent=() layout_light=()
+    local -a layout_cells=() layout_column=() layout_active_row=()
     pick_term_size
     rows=$PICK_TROWS
     cols=$PICK_TCOLS
+    width=$((cols - 1)) # The inline painter keeps the last column free.
     PICK_AT=$PICK_CURSOR
-    ((!PICK_ON_TABS)) || PICK_AT=-1
-    # The inline painter keeps the last column free.
-    pick_hint "$((cols - 1))"
+    ((!PICK_LAYOUT_FOCUS)) || PICK_AT=-1
+    pick_hint "$width"
+    PICK_FRAME=(); PICK_FRAME_STYLE=(); PICK_FRAME_SPANS=()
+    PICK_FRAME_LEFT=(); PICK_FRAME_RIGHT=(); PICK_FRAME_WIDTH=()
     if ((PICK_CONFIRMING)); then
-        PICK_FRAME=(); PICK_FRAME_STYLE=(); PICK_FRAME_SPANS=(); PICK_WALLS=0
-        pick_render_confirm "$rows" "$((cols - 1))"
+        pick_render_confirm "$rows" "$width"
         pick_paint "$rows" "$cols"
         return
     fi
     [[ $PICK_MODE == single ]] || pick_count_groups
-    # A frame encloses the contents of the active tab, and another those of
-    # its active sub-tab, if they fit: three rows for each, and their walls
-    # take four columns. Left tabs instead open into a panel beside their
-    # column, which takes two rows and four columns more than its rows, and
-    # the outer frame as many. A column inside a tab or sub-tab stands within
-    # their frames, or else gives way to a bar of its tabs, and then the
-    # frames to bars.
-    walls=0
-    if ((PICK_SIDE_LEVEL == 1)); then
-        left=1
-        [[ ${PICK_LEFTTABS_FRAME:-0} != 1 ]] || outer=1
-    elif ((${#PICK_TAB_GROUPS[@]})); then walls=$((1 + (PICK_TAB_SUBS[PICK_TAB_AT] > 0))); fi
-    if ((PICK_SIDE_LEVEL)); then
-        pick_side_list "$((cols - 1 - 4 * outer - 4 * walls))"
-        if ((PICK_SIDE_CELLS)); then side=1; else outer=0; fi
-    fi
-    while :; do
-        inner=$((cols - 1 - 4 * walls))
-        ((!side)) || inner=$((cols - 5 - 4 * outer - 4 * walls - PICK_SIDE_CELLS))
-        [[ $PICK_MODE != choices ]] || pick_value_column "$inner"
-        PICK_WRAPPED=()
-        msg_style=$PICK_MSG_STYLE
-        if [[ -n $PICK_MSG ]]; then pick_wrap "$PICK_MSG" "$((cols - 1))"
-        elif [[ $PICK_MODE == choices && -z $PICK_FIELD ]] && ((PICK_AT >= 0)); then
-            # The focused row's note, when the row has no room for all of it.
-            msg_style=$PICK_STYLE_MUTED
-            pick_item_line "${PICK_FOCUS[PICK_CURSOR]}" "$PICK_CURSOR"
-            pick_clip "$PICK_ROW" "$inner"
-            [[ $PICK_CLIPPED == "$PICK_ROW" ]] || pick_wrap "$PICK_NOTES" "$((cols - 1))"
-        fi
-        [[ -z $PICK_FIELD ]] || PICK_WRAPPED=("$PICK_FIELD" "${PICK_WRAPPED[@]}")
-        # The frame never exceeds the terminal height, or relative repainting
-        # would lose rows that scrolled off. The list keeps at least one row;
-        # the tabs, sub-tabs, title, message, hint lines, column headers,
-        # spacers, and the frame of the tabs take what remains in that order,
-        # and the list gets the rest, up to its length.
-        total=${#PICK_DKIND[@]}
-        avail=$((rows - 1))
-        show_tabs=0; show_subs=0; show_lefts=0; framed=0; show_title=0; show_columns=0; tab_spacer=0; spacer=0; msg_spacer=0
-        if ((${#PICK_TAB_GROUPS[@]} > 0 && !(side && left) && avail > 0)); then show_tabs=1; avail=$((avail - 1)); fi
-        if ((show_tabs && PICK_TAB_SUBS[PICK_TAB_AT] && !left && avail > 0)); then show_subs=1; avail=$((avail - 1)); fi
-        if ((show_tabs && PICK_SIDE_LEVEL == 3 && !side && avail > 0)); then show_lefts=1; avail=$((avail - 1)); fi
-        if ((avail > 0)); then show_title=1; avail=$((avail - 1)); fi
-        msg_rows=${#PICK_WRAPPED[@]}
-        ((msg_rows > avail)) && msg_rows=$avail
-        avail=$((avail - msg_rows))
-        hint_rows=${#PICK_HINT[@]}
-        ((hint_rows > avail)) && hint_rows=$avail
-        avail=$((avail - hint_rows))
-        if [[ $PICK_MODE == choices ]] && ((PICK_HEADED && avail > 0)); then show_columns=1; avail=$((avail - 1)); fi
-        if ((avail > 0)); then spacer=1; avail=$((avail - 1)); fi
-        if ((msg_rows > 0 && avail > 0)); then msg_spacer=1; avail=$((avail - 1)); fi
-        # The panel holds the box of the active tab whole: three rows.
-        if ((side && show_title && show_subs + show_tabs >= walls && avail >= 4 + outer + 3 * walls - show_columns)); then
-            framed=1; avail=$((avail - 2 - outer - 3 * walls))
-        elif ((!side && walls && show_tabs && show_subs + 1 >= walls && avail >= 3 * walls)); then
-            framed=1; avail=$((avail - 3 * walls))
-        fi
-        if ((show_tabs && (!framed || show_lefts) && avail > 0)); then tab_spacer=1; avail=$((avail - 1)); fi
-        ((framed || !walls && !side)) && break
-        if ((side)); then side=0; outer=0; else walls=0; fi
-    done
+    if pick_at_side_submit; then bare=1; depth=1; fi
+    pick_plan_frame "$rows" "$width"
+    total=${#PICK_DKIND[@]}
     h=$((avail + 1))
-    ((h > total)) && h=$total
+    ((h <= total)) || h=$total
     drow=${PICK_FOCUS_ROW[PICK_CURSOR]:-0}
     ((drow < PICK_OFFSET)) && PICK_OFFSET=$drow
     ((drow >= PICK_OFFSET + h)) && PICK_OFFSET=$((drow - h + 1))
@@ -137,85 +187,22 @@ pick_render() {
         ((drow < PICK_OFFSET + h - pinned)) && break
         PICK_OFFSET=$((drow - h + pinned + 1))
     done
-    PICK_FRAME=()
-    PICK_FRAME_STYLE=()
-    PICK_FRAME_SPANS=()
-    PICK_WALLS=0
     if [[ -n ${PICK_PROMPT-} ]]; then title=$PICK_PROMPT
     elif [[ $PICK_MODE == single ]]; then title='Choose one item'
     else title='Select items'; fi
-    counter=
     ((bare || total <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
     # Shorten the prompt rather than the position it is followed by.
-    pick_clip "$title" "$((cols - 1 - ${#counter} - 6 * outer))"
+    pick_clip "$title" "$((width - ${#counter} - 6 * outer))"
+    content=$frame_at
+    frame_at=0
     if ((outer)); then
-        pick_side_cap "$PICK_CLIPPED$counter" "$((cols - 1))" TITLE
+        pick_side_cap "$PICK_CLIPPED$counter" "$width" TITLE
         pick_frame_painted "$PICK_TEXT"
     elif ((show_title)); then pick_frame_row "$PICK_CLIPPED$counter" "$PICK_STYLE_TITLE"; fi
-    ((show_tabs)) && pick_tab_rows "$((cols - 1))" "$framed" "$show_subs"
-    PICK_WALLS=$walls
-    if ((show_lefts)); then
-        # Inside the frames, or under the bars and further in.
-        pick_bar_row "$((framed ? 0 : 2 + 2 * show_subs))" "$((cols - 1 - 4 * walls))" \
-            "$((PICK_PAGE_AT - PICK_SIDE_FIRST))" "$((PICK_ON_TABS == 3))" 0 \
-            "${PICK_PAGES[@]:PICK_SIDE_FIRST:PICK_SIDE_LAST - PICK_SIDE_FIRST + 1}"
-    fi
+    frame_at=$content
     ((tab_spacer)) && pick_frame_row ''
-    top=${#PICK_FRAME[@]}
-    ((!side)) || pick_frame_row ''
-    # The submit item of left tabs has no page, so it shows no rows, and the
-    # layout keeps the room they had.
-    if ((!bare)); then
-        if ((show_columns)); then
-            pick_column_line
-            pick_frame_row "$PICK_ROW" "$PICK_STYLE_MUTED"
-        fi
-        start=$PICK_OFFSET
-        end=$((start + h))
-        for g in "${PICK_STICKY[@]}"; do
-            pick_header_line "$g"
-            pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE"
-            end=$((end - 1))
-        done
-        # Automatic spacing at the top separates nothing. Trailing headers
-        # introduce no visible items; explicit separators remain visible.
-        if [[ ${PICK_DKIND[start]-} == blank ]]; then
-            start=$((start + 1))
-            end=$((end + 1))
-        fi
-        ((end > total)) && end=$total
-        while ((end - 1 > drow)) && [[ ${PICK_DKIND[end - 1]} == blank || ${PICK_DKIND[end - 1]} == header ]]; do
-            end=$((end - 1))
-        done
-        for ((d=start; d<end; d++)); do
-            pick_render_row "$d"
-            pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE" "$PICK_ROW_SPANS"
-        done
-    fi
-    if ((side)); then
-        # The left column may be longer than the rows beside it.
-        n=$((${#PICK_FRAME[@]} - top - 1))
-        h=$((show_columns + avail + 1))
-        ((h <= ${#PICK_SIDE_KIND[@]})) || h=${#PICK_SIDE_KIND[@]}
-        for ((; n<h; n++)); do pick_frame_row ''; done
-        pick_frame_row ''
-        pick_side_rows "$top" "$n" "$inner" "$outer"
-    fi
-    if ((outer)); then
-        pick_box_rule "$((cols - 3))"
-        pick_frame_row "$PICK_BOX_BL$PICK_RULE$PICK_BOX_BR"
-    fi
-    # The frame of a sub-tab is light, that of a tab heavy.
-    if ((PICK_WALLS > 1)); then
-        PICK_WALLS=1
-        pick_box_rule "$((cols - 7))"
-        pick_frame_row "$PICK_BOX_BL$PICK_RULE$PICK_BOX_BR"
-    fi
-    if ((PICK_WALLS)); then
-        PICK_WALLS=0
-        pick_box_rule "$((cols - 3))"
-        pick_frame_row "$PICK_HEAVY_BL${PICK_RULE//$PICK_BOX_H/$PICK_HEAVY_H}$PICK_HEAVY_BR"
-    fi
+    ((bare)) || pick_page_frame "$h" "$drow"
+    for ((k=depth - 1; k>=0; k--)); do pick_wrap_container "$k"; done
     ((spacer)) && pick_frame_row ''
     for ((d=0; d<msg_rows; d++)); do
         if ((d == 0)) && [[ -n $PICK_FIELD ]]; then pick_frame_row "${PICK_WRAPPED[d]}"
@@ -224,6 +211,33 @@ pick_render() {
     ((msg_spacer)) && pick_frame_row ''
     for ((d=0; d<hint_rows; d++)); do pick_frame_row "${PICK_HINT[d]}" "$PICK_STYLE_MUTED"; done
     pick_paint "$rows" "$cols"
+}
+
+pick_page_frame() {
+    # $1 = viewport height, $2 = focused display row. Builds the page's
+    # column headers, sticky headers and rows at the planned columns.
+    local start=$PICK_OFFSET end=$((PICK_OFFSET + $1)) d g
+    if ((show_columns)); then
+        pick_column_line
+        pick_frame_row "$PICK_ROW" "$PICK_STYLE_MUTED"
+    fi
+    for g in "${PICK_STICKY[@]}"; do
+        pick_header_line "$g"
+        pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE"
+        end=$((end - 1))
+    done
+    # Automatic spacing at the top separates nothing. Trailing headers
+    # introduce no visible items; explicit separators remain visible.
+    if [[ ${PICK_DKIND[start]-} == blank ]]; then
+        start=$((start + 1))
+        end=$((end + 1))
+    fi
+    ((end <= total)) || end=$total
+    while ((end - 1 > $2)) && [[ ${PICK_DKIND[end - 1]} == blank || ${PICK_DKIND[end - 1]} == header ]]; do end=$((end - 1)); done
+    for ((d=start; d<end; d++)); do
+        pick_render_row "$d"
+        pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE" "$PICK_ROW_SPANS"
+    done
 }
 
 pick_paint() {
@@ -271,9 +285,8 @@ pick_header_line() {
 }
 
 pick_group_title() {
-    # Sets PICK_TITLE to the group's label and its counts: selected and total
-    # checkboxes, or a tab's value rows that change, as pick_count_groups
-    # counted them for this frame.
+    # $1 = group. Sets PICK_TITLE to its label and counts: selected and
+    # total checkboxes, or the number of value rows that changed.
     local g=$1
     PICK_TITLE=${PICK_GLABEL[$1]}
     [[ $PICK_MODE != single ]] || return 0
@@ -285,31 +298,37 @@ pick_group_title() {
     elif ((PICK_GSEL)); then PICK_TITLE="$PICK_TITLE ($PICK_GSEL)"; fi
 }
 
-pick_tab_rows() {
-    # $1 = width, $2 = 1 to frame the tabs, $3 = 1 to show sub-tabs. Adds
-    # the tabs to the frame, then the sub-tabs of the active one inside the
-    # frame of its contents, framed the same way.
-    local cols=$1 box=$2 subs=$3 k
-    local -a pages=()
-    if ((PICK_SIDE_LEVEL == 1)); then
-        # Without room for their column, left tabs share one bar.
-        pages=("${PICK_PAGES[@]}")
-        ((PICK_SUBMIT_GROUP < 0)) || pages[${#pages[@]}]=$PICK_SUBMIT_GROUP
-        k=$PICK_PAGE_AT
-        ((!PICK_SIDE_SUBMIT)) || k=${#PICK_PAGES[@]}
-        pick_bar_row 0 "$cols" "$k" "$((PICK_ON_TABS == 1))" 0 "${pages[@]}"
+pick_wrap_container() {
+    # $1 = path index. Fills the reserved prefix and surrounds the built
+    # block through frame_at, leaving that cursor after the new block.
+    local level=$1 g=${PICK_PATH[$1]} cols=${layout_width[$1]} focus=$((PICK_LAYOUT_FOCUS == $1 + 1))
+    local top=${layout_top[$1]} end=$frame_at at d IFS=' '
+    ((layout_head[level])) || return 0
+    if [[ ${layout_mode[level]} == side ]]; then pick_wrap_side "$level" "$g" "$focus"; return; fi
+    local -a entries=(${PICK_ENTRIES[g]})
+    at=${PICK_ENTRY_AT[g]}
+    frame_at=$top
+    if [[ ${layout_mode[level]} == bar ]]; then
+        pick_bar_row "${layout_indent[level]}" "$cols" "$at" "$focus" 0 "${entries[@]}"
+        frame_at=$end
         return 0
     fi
-    pick_units "$PICK_TAB_AT"
-    pages=("${PICK_UNIT_GROUPS[@]}")
-    if ((box)); then
-        pick_folder_rows "$cols" "$PICK_TAB_AT" "$((PICK_ON_TABS == 1))" 0 "${PICK_TAB_GROUPS[@]}"
-        ((!subs)) || PICK_WALLS=1
-        ((!subs)) || pick_folder_rows "$((cols - 4))" "$PICK_UNIT_AT" "$((PICK_ON_TABS == 2))" 1 "${pages[@]}"
-        return 0
+    local bar_pad=' '
+    if ((!layout_light[level])); then
+        bar_pad='  '
+        local PICK_BOX_H=$PICK_HEAVY_H PICK_BOX_V=$PICK_HEAVY_V PICK_BOX_TL=$PICK_HEAVY_TL
+        local PICK_BOX_TR=$PICK_HEAVY_TR PICK_BOX_BL=$PICK_HEAVY_BL PICK_BOX_BR=$PICK_HEAVY_BR
     fi
-    pick_bar_row 0 "$cols" "$PICK_TAB_AT" "$((PICK_ON_TABS == 1))" 0 "${PICK_TAB_GROUPS[@]}"
-    ((!subs)) || pick_bar_row 2 "$cols" "$PICK_UNIT_AT" "$((PICK_ON_TABS == 2))" 0 "${pages[@]}"
+    pick_folder_rows "$cols" "$at" "$focus" "${entries[@]}"
+    local inside=$((cols - 4))
+    for ((d=frame_at; d<end; d++)); do
+        PICK_FRAME_LEFT[d]="$PICK_BOX_V ${PICK_FRAME_LEFT[d]-}"
+        PICK_FRAME_RIGHT[d]+=" $PICK_BOX_V"
+        [[ -n ${PICK_FRAME_WIDTH[d]+set} ]] || PICK_FRAME_WIDTH[d]=$inside
+    done
+    frame_at=$end
+    pick_box_rule "$((cols - 2))"
+    pick_frame_row "$PICK_BOX_BL$PICK_RULE$PICK_BOX_BR"
 }
 
 pick_bar_row() {
@@ -332,18 +351,10 @@ pick_bar_row() {
 }
 
 pick_folder_rows() {
-    # $1 = width, $2 = active tab, $3 = 1 while the bar has the focus, $4 = 1
-    # for sub-tabs, then the groups of the tabs. Adds the bar with the active
-    # tab as a box open at the bottom onto the frame of its contents, the
-    # shape of a folder tab. Tabs are drawn in heavy lines and sub-tabs in
-    # light ones, and tabs take two cells of space around their labels.
-    local cols=$1 left right edge line pad bar_pad=' '
-    if ((!$4)); then
-        bar_pad='  '
-        local PICK_BOX_H=$PICK_HEAVY_H PICK_BOX_V=$PICK_HEAVY_V PICK_BOX_TL=$PICK_HEAVY_TL
-        local PICK_BOX_TR=$PICK_HEAVY_TR PICK_BOX_BL=$PICK_HEAVY_BL PICK_BOX_BR=$PICK_HEAVY_BR
-    fi
-    pick_bar_line "$cols" "$2" "$3" 1 "${@:5}"
+    # $1 = width, $2 = active tab, $3 = 1 while focused, then entry groups.
+    # Adds the folder's top with the active tab opening into its frame.
+    local cols=$1 left right edge line pad
+    pick_bar_line "$cols" "$2" "$3" 1 "${@:4}"
     left=$PICK_BAR_LEFT
     right=$PICK_BAR_RIGHT
     edge=$((cols - 1))
@@ -364,10 +375,10 @@ pick_folder_rows() {
 }
 
 pick_frame_painted() {
-    # $1 = painted text; adds it as a row of its own width.
+    # $1 = painted text of known width; adds it with no unpainted body.
     pick_frame_row ''
-    PICK_FRAME_LEFT[${#PICK_FRAME[@]} - 1]=$1
-    PICK_FRAME_WIDTH[${#PICK_FRAME[@]} - 1]=0
+    PICK_FRAME_LEFT[frame_at - 1]=$1
+    PICK_FRAME_WIDTH[frame_at - 1]=0
 }
 
 pick_paint_role() {
@@ -390,74 +401,53 @@ pick_side_cap() {
 }
 
 pick_side_list() {
-    # $1 = width; fills PICK_SIDE_KIND and PICK_SIDE_REF with the lines of
-    # the left column: each tab under the header of its root group, the
-    # active one in a box of three lines, and the submit item last, with
-    # blank lines between groups as between rows. Sets PICK_SIDE_AT to the
-    # box's first line, and PICK_SIDE_CELLS to the column's width before the
-    # panel's wall, up to a third of the width, or to 0 in a width under 40
-    # cells.
-    local p g head=-1 cells=0 max=$(($1 / 3)) apart=0
-    PICK_SIDE_KIND=()
-    PICK_SIDE_REF=()
-    PICK_SIDE_AT=0
-    pick_apart_level 0
-    for ((p=PICK_SIDE_FIRST; p<=PICK_SIDE_LAST; p++)); do
-        g=${PICK_PAGES[p]}
+    # $1 = path index, $2 = width. Plans the column's section and entry
+    # rows, active box position, and width (at most one third of the panel).
+    local level=$1 group=${PICK_PATH[$1]} i g head=-1 cells=0 max=$(($2 / 3)) IFS=' '
+    local -a entries=(${PICK_ENTRIES[group]}) lines=()
+    local at=${PICK_ENTRY_AT[group]}
+    for ((i=0; i<${#entries[@]}; i++)); do
+        g=${entries[i]}
+        if ((g == PICK_SUBMIT_GROUP)); then
+            lines+=(blank)
+            ((i != at)) || layout_active_row[level]=${#lines[@]}
+            lines+=("submit:$g")
+            pick_side_measure "$g" 2
+            continue
+        fi
         if ((PICK_GPARENT[g] != head)); then
             head=${PICK_GPARENT[g]}
-            pick_side_apart "$head"
-            pick_side_line header "$head"
+            ((!${#lines[@]})) || lines+=(blank)
+            lines+=("header:$head")
+            pick_side_measure "$head" 2
         fi
-        if ((p != PICK_PAGE_AT || PICK_SIDE_SUBMIT)); then pick_side_line tab "$g"; continue; fi
-        PICK_SIDE_AT=${#PICK_SIDE_KIND[@]}
-        pick_side_line top 0
-        pick_side_line active "$g"
-        pick_side_line bottom 0
+        if ((i == at)); then
+            layout_active_row[level]=${#lines[@]}
+            lines+=(top "active:$g" bottom)
+        else lines+=("tab:$g"); fi
+        pick_side_measure "$g" 4
     done
-    if ((PICK_SIDE_LEVEL == 1 && PICK_SUBMIT_GROUP >= 0)); then
-        pick_side_apart "$PICK_SUBMIT_GROUP"
-        ((!PICK_SIDE_SUBMIT)) || PICK_SIDE_AT=${#PICK_SIDE_KIND[@]}
-        pick_side_line submit "$PICK_SUBMIT_GROUP"
-    fi
-    ((cells <= max)) || cells=$max
-    (($1 >= 40)) || cells=0
-    PICK_SIDE_CELLS=$cells
+    layout_column[level]="${lines[*]}"
+    layout_cells[level]=$((cells <= max ? cells : max))
 }
 
-pick_side_apart() {
-    # $1 = group; adds a blank line for pick_side_list where the rule of
-    # pick_apart_key sets it apart from the line before.
-    pick_apart_key "$1" "${PICK_PAGE_SIDE[PICK_PAGE_AT]}"
-    ((!${#PICK_SIDE_KIND[@]} || PICK_APART_KEY == apart)) || pick_side_line blank 0
-    apart=$PICK_APART_KEY
-}
-
-pick_side_line() {
-    # $1 = kind, $2 = group; adds a line for pick_side_list. Headers stand
-    # two cells in, tabs four, and two more cells keep labels off the wall.
-    # A count takes the room of its largest value, so the column keeps its
-    # width while it changes.
-    local n=${#PICK_SIDE_KIND[@]} indent=4
-    PICK_SIDE_KIND[n]=$1
-    PICK_SIDE_REF[n]=$2
-    case $1 in tab|active) ;; header|submit) indent=2 ;; *) return 0 ;; esac
-    pick_group_title "$2"
+pick_side_measure() {
+    # $1 = group, $2 = indent; grows the caller's column to fit its widest
+    # possible count, so changes do not move the panel.
+    pick_group_title "$1"
     case $PICK_MODE in
-        choices) PICK_TITLE="${PICK_GLABEL[$2]} ($PICK_GTOT)" ;;
-        multi|dependencies) PICK_TITLE="${PICK_GLABEL[$2]} ($PICK_GTOT/$PICK_GTOT)" ;;
+        choices) PICK_TITLE="${PICK_GLABEL[$1]} ($PICK_GTOT)" ;;
+        multi|dependencies) PICK_TITLE="${PICK_GLABEL[$1]} ($PICK_GTOT/$PICK_GTOT)" ;;
     esac
     pick_clip "$PICK_TITLE" 9999
-    ((indent + PICK_WIDTH + 2 <= cells)) || cells=$((indent + PICK_WIDTH + 2))
+    (($2 + PICK_WIDTH + 2 <= cells)) || cells=$(($2 + PICK_WIDTH + 2))
 }
 
 pick_side_cell() {
-    # $1 = line of the left column; sets PICK_TEXT to it painted across the
-    # column, the panel's wall, and the space after. The box of the active
-    # tab replaces the wall where it opens onto the panel; past the last
-    # line the column is blank. The submit item has no panel to wall off.
-    local kind=${PICK_SIDE_KIND[$1]-} cells=$PICK_SIDE_CELLS indent=4 role=PLAIN wall=$PICK_BOX_V lead label seg
-    ((!PICK_SIDE_SUBMIT)) || wall=' '
+    # $1 = kind[:group], $2 = width, $3 = focus. Sets PICK_TEXT to the
+    # column cell and the panel's adjacent wall, if there is one.
+    local kind=${1%%:*} cells=$2 indent=4 role=PLAIN wall=$PICK_BOX_V lead label seg
+    ((!bare)) || wall=' '
     case $kind in
         top|bottom)
             pick_box_rule "$((cells - 1))"
@@ -467,10 +457,10 @@ pick_side_cell() {
             ;;
         tab|active) ;;
         header) indent=2 role=GROUP ;;
-        submit) indent=2; ((PICK_ON_TABS != PICK_SIDE_LEVEL || !PICK_SIDE_SUBMIT)) || role=TAB ;;
+        submit) indent=2; ((!$3 || !bare)) || role=TAB ;;
         *) printf -v PICK_TEXT '%*s' "$cells" ''; PICK_TEXT+="$wall "; return 0 ;;
     esac
-    pick_group_title "${PICK_SIDE_REF[$1]}"
+    pick_group_title "${1#*:}"
     pick_fit "$PICK_TITLE" "$((cells - indent - 2))"
     label=${PICK_FITTED%"${PICK_FITTED##*[! ]}"}
     printf -v lead '%*s' "$((indent - 1))" ''
@@ -479,7 +469,7 @@ pick_side_cell() {
         wall=' '
         lead=$PICK_BOX_V${lead#?}
         role=FOCUS
-        ((PICK_ON_TABS != PICK_SIDE_LEVEL || PICK_SIDE_SUBMIT)) || role=TAB
+        ((!$3)) || role=TAB
     fi
     # Without reverse video the focus shows as a mark.
     [[ $role != TAB || -n $PICK_STYLE_TAB ]] || { lead=${lead%?}; seg="> $label "; }
@@ -487,35 +477,44 @@ pick_side_cell() {
     PICK_TEXT=$lead$PICK_TEXT${PICK_FITTED:${#label}+1}$wall' '
 }
 
-pick_side_rows() {
-    # $1 = frame row of the panel's top border, $2 = rows inside the panel,
-    # $3 = their width, $4 = 1 inside the outer frame. Puts the left column,
-    # the panel's walls and borders, and the outer frame's walls around
-    # those rows, within the walls of any tab frames. The column scrolls to
-    # show the box of the active tab. The submit item has no panel, so its
-    # borders and walls give way to blanks.
-    local top=$1 n=$2 width=$3 r d off=0 edge= wall= blank side=$PICK_BOX_V span=3 cap
-    if (($4)); then edge="$PICK_BOX_V "; wall=" $PICK_BOX_V"; fi
-    if ((PICK_SIDE_SUBMIT)); then side=' '; span=1; fi
-    ((PICK_SIDE_AT + span <= n)) || off=$((PICK_SIDE_AT + span - n))
-    printf -v blank '%*s' "$PICK_SIDE_CELLS" ''
-    printf -v cap '%*s' "$((width + 4))" ''
-    pick_side_cap "${PICK_GLABEL[PICK_ROOT]}" "$((width + 4))" PLAIN
-    ((PICK_SIDE_SUBMIT)) || cap=$PICK_TEXT
-    PICK_FRAME_LEFT[top]+=$edge$blank$cap$wall
-    PICK_FRAME_WIDTH[top]=0
+pick_wrap_side() {
+    # $1 = path index, $2 = group, $3 = focus. Wraps the block with the
+    # panel and a column that scrolls to keep the active entry in view.
+    local level=$1 group=$2 top=${layout_top[$1]} cells=${layout_cells[$1]} cols=${layout_width[$1]}
+    local width start n end r d off=0 edge= wall= blank side=$PICK_BOX_V span=3 cap limit IFS=' '
+    local -a column=(${layout_column[level]}) entries=(${PICK_ENTRIES[group]})
+    width=$((cols - cells - 4))
+    if ((outer && level == 0)); then edge="$PICK_BOX_V "; wall=" $PICK_BOX_V"; width=$((width - 4)); fi
+    if ((bare)); then side=' '; span=1; fi
+    start=$((top + 1))
+    n=$((frame_at - start))
+    limit=${layout_room[level]}
+    ((limit <= ${#column[@]})) || limit=${#column[@]}
+    for ((; n<limit; n++)); do pick_frame_row ''; done
+    end=$frame_at
+    ((layout_active_row[level] + span <= n)) || off=$((layout_active_row[level] + span - n))
+    printf -v blank '%*s' "$cells" ''
+    if ((bare)); then printf -v cap '%*s' "$((width + 4))" ''
+    else
+        pick_side_cap "${PICK_GLABEL[${entries[PICK_ENTRY_AT[group]]}]}" "$((width + 4))" PLAIN
+        cap=$PICK_TEXT
+    fi
+    frame_at=$top
+    pick_frame_painted "$edge$blank$cap$wall"
     for ((r=0; r<n; r++)); do
-        d=$((top + 1 + r))
-        pick_side_cell "$((off + r))"
-        PICK_FRAME_LEFT[d]+=$edge$PICK_TEXT
-        PICK_FRAME_WIDTH[d]=$width
-        PICK_FRAME_RIGHT[d]=" $side$wall${PICK_FRAME_RIGHT[d]}"
+        d=$((start + r))
+        pick_side_cell "${column[off + r]-}" "$cells" "$3"
+        PICK_FRAME_LEFT[d]=$edge$PICK_TEXT${PICK_FRAME_LEFT[d]-}
+        PICK_FRAME_RIGHT[d]+=" $side$wall"
+        [[ -n ${PICK_FRAME_WIDTH[d]+set} ]] || PICK_FRAME_WIDTH[d]=$width
     done
-    d=$((top + n + 1))
-    pick_box_rule "$((width + 2))"
-    ((PICK_SIDE_SUBMIT)) || cap=$PICK_BOX_BL$PICK_RULE$PICK_BOX_BR
-    PICK_FRAME_LEFT[d]+=$edge$blank$cap$wall
-    PICK_FRAME_WIDTH[d]=0
+    frame_at=$end
+    if ((!bare)); then pick_box_rule "$((width + 2))"; cap=$PICK_BOX_BL$PICK_RULE$PICK_BOX_BR; fi
+    pick_frame_painted "$edge$blank$cap$wall"
+    if ((outer && level == 0)); then
+        pick_box_rule "$((cols - 2))"
+        pick_frame_row "$PICK_BOX_BL$PICK_RULE$PICK_BOX_BR"
+    fi
 }
 
 pick_box_rule() {

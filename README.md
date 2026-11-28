@@ -92,7 +92,7 @@ Parallel, dense, zero-based arrays describe each row; `PICK_VALUE` is a scalar:
 | `PICK_STATE` | Selected flags (`0`/`1`) for multi-selection, input and output. |
 | `PICK_VALUE` | Initial and submitted ID for single selection. |
 | `PICK_PROMPT` | One line shown above the list. Unset shows a generic title. |
-| `PICK_TABS` / `PICK_TAB` / `PICK_SUBTABS` | Tabs over the root groups, and sub-tabs; see [Tabs](#tabs). |
+| Layout inputs | See [Tabs](#tabs) and [Composing containers](#composing-containers). |
 
 `pick_multiselect` keeps the incoming selected flags, excludes invalid rows,
 and accepts an empty selection. Dependency arrays do not affect it.
@@ -111,10 +111,11 @@ A terminal resize repaints the prompt on a cleared screen.
 
 ## Recursive groups and separators
 
-`pick_group <id> [label [parent-id]]` declares a group. `PICK_GROUP[i]` assigns
+`pick_group <id> [label [parent-id [layout]]]` declares a group. `PICK_GROUP[i]` assigns
 an item to that group; an empty parent places a group at the root. Labels
 default to IDs and may repeat. An explicitly empty label adds neither a
 header nor indentation. Each named ancestor adds one level of indentation.
+The optional layout is described in [Composing containers](#composing-containers).
 
 ```bash
 source ./bash-prompts.sh
@@ -177,7 +178,8 @@ separators, and an unknown ID returns an input error. Multiple separators at
 the same position retain declaration order. They scroll with the list.
 
 The helpers append to parallel `PICK_GROUP_ID`, `PICK_GROUP_LABEL`,
-`PICK_GROUP_PARENT` and `PICK_SEPARATOR_BEFORE`, `PICK_SEPARATOR_LABEL` arrays.
+`PICK_GROUP_PARENT`, `PICK_GROUP_LAYOUT` and `PICK_SEPARATOR_BEFORE`,
+`PICK_SEPARATOR_LABEL` arrays.
 These arrays can also be assigned directly. Clear the corresponding arrays
 when replacing definitions between prompts; all are initialized empty when
 the library is sourced.
@@ -187,9 +189,8 @@ the library is sourced.
 `PICK_TABS=1` shows the root groups as tabs below the prompt, and the rows of
 the active one below them. It applies to every prompt with rows; every included row
 needs a group. One submission covers all tabs. Tabs follow the display order of the
-root groups and each keeps its focus while the prompt is open. `PICK_TAB` is the
-active tab's group ID, input and output; an ID without included rows starts at
-the first tab. Nested groups keep their headers inside a tab.
+root groups and each keeps its focus while the prompt is open. Nested groups
+keep their headers inside a tab unless the tab is itself a container.
 
 The active tab is drawn as a folder tab, a box in heavy lines open at the bottom
 onto a frame around its rows, with two cells of space around each label:
@@ -203,11 +204,8 @@ onto a frame around its rows, with two cells of space around each label:
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
-`[` and `]` change the tab from anywhere. Up from the first row moves the focus to
-the tabs, where Left and Right change the tab, and Down returns to the rows. Esc
-leaves the rows for the tabs, whatever it is bound to; on the tabs it does what
-it is bound to. The active tab is bold, and reversed while the tabs have the
-focus.
+See [Composing containers](#composing-containers) for navigation. The active
+tab is bold, and reversed while the tabs have the focus.
 
 On a narrow terminal the active tab and the [submit tab](#submit-tab-and-confirmation)
 stay visible and `<` and `>` stand for the tabs left out. The frame takes three
@@ -222,10 +220,9 @@ the focus, or bracketed as `[Tab]` and `[> Tab]` without the frame.
 
 `PICK_SUBTABS` lists root group IDs whose child groups become sub-tabs of that
 tab, in a row of their own; other tabs stay as they are. Every included row of
-such a tab needs a child group, and deeper groups keep their headers inside a
-sub-tab. `PICK_TAB` may name a sub-tab, and on output names the active one; a tab
-named instead opens at its first sub-tab. `PICK_GROUP_JUMP_DEPTH` still counts
-from the root, so sub-tabs are depth 2.
+such a tab needs a child group, and deeper inline groups keep their headers
+inside a sub-tab. `PICK_GROUP_JUMP_DEPTH` still counts from the root, so sub-tabs
+are depth 2.
 
 ```bash
 pick_group keys 'Keys'
@@ -251,23 +248,16 @@ and with one cell around each label, so the rows of a sub-tab sit inside two:
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
-`[` and `]` go through the sub-tabs of a tab in turn. Up from the first row
-reaches the sub-tabs, then the tabs; Left and Right change the row that has the
-focus, and a tab reopens at the sub-tab it showed last. Esc leaves the rows for
-the sub-tabs, and the sub-tabs for the tabs.
-
 ### Left tabs
 
 `PICK_LEFTTABS=1` shows tabs in a column left of their rows instead of
 `PICK_TABS`: the child groups of each root group, under its label. The rows of
 the active tab show in a panel beside the column, titled with its label, and
-the active tab is a box open toward the panel. `PICK_TAB` names the active tab,
-input and output. The [submit tab](#submit-tab-and-confirmation) is the last
-item of the column, without a panel or a box, and while it has the focus the
-column shows alone: Toggle or Edit on it submits, through the confirmation if
-there is one. Blank lines set the groups of the
-column apart by the same rule as rows. `PICK_LEFTTABS_FRAME=1` also frames the
-column and the panel, with `PICK_PROMPT` on the top border.
+the active tab is a box open toward the panel. The [submit tab](#submit-tab-and-confirmation)
+is the last item of the column, without a panel or a box. Toggle or Edit on it
+submits, through the confirmation if there is one. Blank lines separate the
+sections. `PICK_LEFTTABS_FRAME=1` also frames the column and the panel, with
+`PICK_PROMPT` on the top border.
 
 ```bash
 PICK_PROMPT='Shared actions'
@@ -300,12 +290,9 @@ PICK_TAB=find
 ╰─────────────────────────────────────────────────────────────────╯
 ```
 
-Left or Esc leaves the rows for the column, so Right and Toggle turn a value one
-way only. In the column Up and Down change the tab and reach the submit item
-after the last one; Right, Toggle, or Edit opens a tab, and Esc does what it is
-bound to. `[` and `]` change the tab from anywhere. The active tab is bold, and
-the focused item of the column reversed, or marked as `> Tab` without these
-styles. A count of changed rows keeps the room of its largest value, so the
+Left goes back to the column rather than reversing a value. The active tab is
+bold, and the focused item of the column reversed, or marked as `> Tab` without
+these styles. A count of changed rows keeps the room of its largest value, so the
 column keeps its width. The column takes up to a third of the width and scrolls
 to keep the active tab in view; the panel takes two rows and four columns more
 than its rows, and the outer frame as many. Below 40 columns inside the outer
@@ -325,8 +312,7 @@ column, beside tabs and sub-tabs that keep their usual layout: the child groups
 of the page head the column, their child groups are its tabs, and deeper groups
 keep their headers in the panel. The column and the panel stand inside the
 frames of the tab and sub-tab, so `PICK_LEFTTABS_FRAME` does not apply, and the
-submit tab stays among the tabs. `PICK_TAB` may name the page, which opens at
-its first left tab, or a left tab, and on output names the active left tab.
+submit tab stays among the root tabs.
 `PICK_GROUP_COLUMNS` gives the rows of a page column headers of their own.
 
 ```bash
@@ -362,12 +348,60 @@ PICK_COLUMNS=('Action' 'Default' 'Key')
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
-Down from the sub-tabs reaches the column, and Esc or Up from its first tab
-returns to them; Down from its last tab wraps to the tabs. Left or Esc leaves
-the rows for the column, as above. `[` and `]` move past the column to the next
-sub-tab or tab, and the page reopens at the left tab it showed last. Without
-room for the column its tabs share a row inside the frames, and without room
-for the frames a row below the sub-tabs.
+When navigation wraps, Down from the last left tab of an embedded column
+returns to the outermost tabs.
+
+### Composing containers
+
+Set the root layout with `PICK_TABS=1` or `PICK_LEFTTABS=1`. Set a layout on
+any tab or left-tab entry with `pick_group`'s fourth argument or
+`PICK_GROUP_LAYOUT[i]` for `PICK_GROUP_ID[i]`:
+
+| Layout | What it shows |
+|---|---|
+| Empty or `inline` | A page of rows and recursive group headers. |
+| `tabs` | Its child groups as tabs. Each tab may have its own layout. |
+| `side` | Its child groups as section headings, and their children as left tabs. Each left tab may have its own layout. |
+
+For example, this path goes from root tabs through a side column to another
+tab bar. Assign items to `files`, `display`, or their inline descendants:
+
+```bash
+PICK_TABS=1
+pick_group profiles 'Profiles' '' side
+pick_group desktop 'Desktop tools' profiles
+pick_group editor 'Editor' desktop tabs
+pick_group files 'Files' editor
+pick_group display 'Display' editor
+PICK_TAB=editor
+```
+
+The legacy lists still work in the positions described above. A nonempty
+layout, including `inline`, takes precedence. Items go in inline pages; a side
+section only names the entries beneath it. A misspelled layout, a layout on a side section or among
+the rows of a page, or a fifth container on a path is an input error (status
+`2`). The four-container limit includes the root: each frame costs at least
+four columns and two or three extra rows, so deeper paths would usually
+leave little room for rows and fall back to bars.
+
+`PICK_TAB` can name a group on a container path; it opens at its first page
+when no entry is remembered, and returns the active page's ID. An unknown ID
+starts at the first page. Each container remembers its entry, and each page
+keeps its cursor and scroll position while the prompt is open.
+
+In a tab bar, Left/Right switches entries, Down/Toggle/Edit goes in one level,
+and Up goes out. In a column, Up/Down moves across sections, Right/Toggle/Edit
+goes in, and Up from the first entry goes out if there is a parent. From the
+rows, Up at the first item reaches an innermost tab bar, while Left reaches
+an innermost side column. Esc goes out one level or follows its binding at
+the top. `[` and `]` step through the root entries in order, expanding tabs
+at any depth. Each side container below the root is one step and reopens at
+its remembered entry.
+
+The first tab frame on a path is heavy; deeper ones are light. When space is
+short, side columns fall back to bars from the inside out, then the tab
+frames fall back together. Each bar-mode ancestor below the nearest frame
+adds two cells of indentation to the next bar.
 
 ## Value rows
 
@@ -401,8 +435,8 @@ that does not fit its row is shown in full below the list while focused.
 `PICK_DEPS` names prerequisites with the grammar described below, and a
 prerequisite is met while its value is not one of its `PICK_OFF` values. While
 one is off, a row can only stay at its current value or turn off, and it names
-what it requires, with the tab of a prerequisite shown elsewhere, and its
-sub-tab after a colon. Turning a
+what it requires. For a prerequisite shown elsewhere, its page is named by
+its entry labels joined with `: `, skipping side section headings. Turning a
 prerequisite off moves the rows that need it to their current off value or else
 their first one, and a message names them. A prerequisite that was off from the
 start leaves the row's current value alone. `PICK_CHOICE` keeps what was picked,
@@ -618,9 +652,9 @@ produces plain text; without color capability only bold and dim apply.
 All interactive APIs read their active bindings at the start of each call.
 Single selection uses Up, Down, Submit, Back, and Cancel; multi-selection
 also uses Toggle, All, and Clear, and value rows use Toggle, Edit, and Prev/next
-value. With `PICK_TABS=1` the Prev/next value keys are in use in every prompt, for
-the tabs. Prev/next group jumps are available in every interactive API when bound, and prev/next tab with
-`PICK_TABS=1`. `pick_dependencies` supports Back; the
+value. With a root tab bar or left column, Prev/next value and Prev/next tab
+keys also navigate the layout. Prev/next group jumps are available in every
+interactive API when bound. `pick_dependencies` supports Back; the
 compatibility entry point `pick_run` leaves it unbound.
 Defaults are initialized when the library is sourced:
 
