@@ -13,6 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Take the release notes from the changelog
+        run: |
+          notes=${RUNNER_TEMP:-/tmp}/notes.md
+          awk -v head="## ${GITHUB_REF_NAME#v} " '/^## /{p = index($0, head) == 1; next} p' CHANGELOG.md > "$notes"
+          grep -q '[^[:space:]]' "$notes" || { echo "::error::CHANGELOG.md has no section for ${GITHUB_REF_NAME#v}"; exit 1; }
       - name: Build the standalone bundle
         run: bash scripts/bundle.sh
       - name: Check the bundle syntax
@@ -40,6 +45,7 @@ jobs:
       - name: Attach the bundle to the release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: ${{ runner.temp }}/notes.md
           files: |
             dist/bash-prompts.sh
             LICENSE

@@ -1,0 +1,140 @@
+# Changelog
+
+The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
+
+## 0.15.0 - 2026-11-27
+
+- `PICK_LEFTTABS` may list IDs of tabs and sub-tabs: their page holds a column of left tabs beside its rows, inside their frames, while other tabs keep their layout. `PICK_LEFTTABS=1` still shows left tabs in place of the tabs.
+  - The column stands for its tabs in the bars, so `[` and `]` move past it, and it reopens at the tab it showed last.
+  - Down from the sub-tabs enters the column; Esc, and Up from its first tab, leave it. Left or Esc leave the rows for it.
+  - Without room it becomes a bar inside the frames, then below the bars.
+  - `PICK_TAB` names and reports the active left tab.
+  - `examples/embedded.sh` (`./demo embedded`) shows a column in a sub-tab.
+- `PICK_GROUP_COLUMNS`, parallel to `PICK_GROUP_ID`, gives a group's pages column headers of their own instead of `PICK_COLUMNS`.
+- While the submit item of left tabs has the focus, the column shows without the box and panel of the tab before it.
+- Large pages of tabs draw much faster: a key on a page of a 440-row prompt takes about 0.1 s instead of 1 s.
+- `./demo` lists input elements and layouts and containers under their own headers.
+
+Other prompts look and behave as in 0.14.0.
+
+## 0.14.0 - 2026-11-27
+
+- `PICK_LEFTTABS=1` shows the child groups of each root group as tabs in a left column, with the rows of the active one in a panel beside it. `PICK_LEFTTABS_FRAME=1` frames both. The submit tab becomes the last item of the column. Left or Esc leave the rows for the column; Up and Down move through it and Right opens a tab. On a narrow or short terminal the column gives way to a bar of tabs. See `examples/lefttabs.sh`.
+- Value rows gain `PICK_LABEL_STYLE`, which paints a label bold or in the warning or error color.
+- `PICK_ON_CHANGE` runs after a row takes a value, and once before the first draw, and may set the choices and label styles of other rows, such as one key that sets the keys of several applications.
+- Fixed: the right wall of a framed row clipped with the ASCII ellipsis stood one cell too far.
+
+Existing prompts otherwise look and behave as in 0.13.0.
+
+## 0.13.0 - 2026-11-27
+
+- Every tabbed prompt draws the active tab as a folder tab opening onto a frame around its rows, with or without sub-tabs. Tabs use heavy lines and sub-tabs light ones. Short terminals still fall back to plain tab rows.
+- Inside a tab, Esc steps out one level at a time: from the rows to the sub-tabs, if any, then to the tabs. On the tabs it does what it is bound to, Cancel by default.
+
+Compatibility: existing tabbed prompts look different and Esc no longer cancels from inside a tab. Prompts without tabs are unchanged.
+
+## 0.12.0 - 2026-11-27
+
+- `PICK_SUBTABS` opts a root group into sub-tabs: its child groups become a second tab bar inside a folder-tab frame.
+  - `PICK_TAB` may name a sub-tab and reports the active one.
+  - Up reaches the sub-tabs before the tabs.
+  - `[` `]` step through sub-tabs in turn.
+- See `examples/subtabs.sh` (`./demo subtabs`).
+
+Prompts without sub-tabs behave as in 0.11.2.
+
+## 0.11.2 - 2026-11-26
+
+Documentation and examples only; the library behaves as in 0.11.0. This release also carries 0.11.1, which was not released on its own.
+
+- The examples bind no submit key and leave submission to the Submit tab, since no modifier+Enter shortcut submits reliably across terminals.
+- The key reference keeps the Cmd+Enter and Option+Enter tokens without recommending them.
+
+## 0.11.0 - 2026-11-26
+
+- Left and Right rotate a value row through its values; the tabs move to `[` and `]`.
+- Up from the first row puts the focus on the tabs, where the arrows change the tab. The active tab is underlined, and reversed while the tabs have the focus.
+- Edit keys open the edit function and Toggle rotates. A row keeps every text it started from or was given, so rotating does not lose an entered key.
+- `PICK_FORMAT` gets the row index.
+- With `PICK_CONFIRM_PROMPT`, submission opens a screen that lists the changes and asks to submit or go back with the rows kept; `PICK_REVIEW` fills its notes or refuses.
+- The submit tab holds only Submit and Cancel.
+- Cmd+Enter and Option+Enter can be bound.
+- Fixed: escape sequences are read whole in any locale; a digit could end one in a UTF-8 locale and the rest was read as keys.
+
+Compatibility: `PICK_SUBMIT_PROMPT` and Next value on Backspace are removed, and the tab keys moved from the arrows to `[` `]`.
+
+## 0.10.0 - 2026-11-26
+
+- A root group named in `PICK_SUBMIT_TAB` becomes the last tab of a value prompt. It lists the rows that change in every tab and asks to submit or cancel, so a caller can give Enter to Toggle. A review function adds notes, and rows that its plan acts on without a new value.
+
+## 0.9.1 - 2026-11-26
+
+- Fixed: a row's key and its default were compared as written, so two spellings of one key could both be submitted. They are now compared as read.
+- Fixed: `pick_keybinding` accepted a starting value it would refuse at entry, such as a bare letter; it now starts entry instead.
+- Fixed: the terminal was not restored when the caller had `set -e`.
+- Fixed: an edit row that started empty could not return to its starting text.
+- Fixed: on a narrow terminal, a cell after an empty column was not shortened and pushed the value off the screen.
+
+## 0.9.0 - 2026-11-26
+
+- `pick_keybinding` reads one key combination, on its own or for a row of `pick_choices`. On macOS a small window receives what a terminal cannot, such as Globe and Command combinations and system hotkeys, through `osascript` without compiling or permissions. Elsewhere the key is typed as text.
+- Rows can be edited by a function, shown through a formatter, and carry extra columns.
+- A key that two rows share is marked at once and refused on submission, and a caller's check can refuse or warn about each entered key.
+- Arrows and technical symbols count as one cell.
+
+Compatibility: `./demo keybindings` is now `./demo keys`.
+
+## 0.8.0 - 2026-11-25
+
+- `PICK_TABS`, `PICK_TAB`, and the tab keys show one root group at a time on every entry point, with one submission covering all tabs.
+- `pick_choices` gives each row one of its own values instead of a checkbox. A row follows its prerequisites: turning one off turns the row off, or moves it to `PICK_WHILE_OFF`, and the picked value returns with the prerequisite.
+- `pick_screen` runs a flow of prompts on the alternate screen and brings the earlier text back however the flow ends.
+
+## 0.7.0 - 2026-11-25
+
+- Shift+Tab is a key token, so Back can be bound to it while Left and Right jump between groups.
+- `PICK_NOTE` shows dim text, such as a status, after a label.
+- Messages are drawn between the list and the key hint, wrapped to the terminal width. Refusals are red, and the notice about other unchecked rows is yellow.
+- Checked rows differ only by `[x]`, and read-only rows are dim.
+
+Compatibility: `PICK_FOCUS_COLOR`, `PICK_SELECTED_COLOR`, and `PICK_GROUP_COLOR` are removed in favor of fixed looks.
+
+## 0.6.1 - 2026-11-18
+
+- Faster checkbox refresh: dependency lists are parsed without a subshell per token.
+
+## 0.6.0 - 2026-11-17
+
+- `PICK_WRAP_NAVIGATION`, on by default, wraps Up and Down around the ends of the list. Set it to `0` to stop at the ends.
+
+## 0.5.0 - 2026-11-15
+
+- Groups nest to any depth through `pick_group` and `PICK_GROUP_PARENT`, up to `PICK_MAX_GROUP_DEPTH`; declarations may precede or follow their parents.
+- `pick_separator [before-id [label]]` inserts a display-only row that the cursor skips.
+- `PICK_KEYS_PREV_GROUP` and `PICK_KEYS_NEXT_GROUP`, unbound by default, jump between groups at `PICK_GROUP_JUMP_DEPTH`.
+- `PICK_GROUP_TAIL` takes group IDs and moves them after their siblings, including at the root.
+- Each release attaches a standalone `bash-prompts.sh` built from the modular library, with `LICENSE`.
+
+Compatibility: `PICK_SUBGROUP` and `PICK_SUBSUBGROUP` are replaced by nested groups.
+
+## 0.4.0 - 2026-11-13
+
+- Nested groups: a group can split into named sub-groups and sub-sub-groups, each level adds a header and indents the items below it, and the visible group headers stay pinned while the list scrolls.
+- `PICK_GROUP_TAIL` renders named groups after the other groups of their parent.
+
+## 0.3.0 - 2026-11-13
+
+- `pick_dependencies` selects with dependencies from an initial state.
+- Read-only checkboxes show their reasons.
+- Clearing direct choices keeps the prerequisites they still need.
+
+## 0.2.0 - 2026-11-12
+
+- Single selection (`pick_select`) and ordinary checkboxes (`pick_multiselect`), alongside dependency-aware `pick_run`.
+- Stable IDs, initial selection, configurable keys and colors, and caller-supplied questions.
+- Inline rendering, sticky group headers, compact key hints, small-terminal layout, and resize handling.
+- Back results for multi-step flows composed by the caller; runnable examples through `./demo`.
+- Selected-index and immediate-dependent query helpers.
+- Fixed: terminal restoration with returning signal handlers, and decoding of Escape followers.
+
+Compatibility: dependency deselection defaults to `cascade`; set `PICK_DEPENDENCY_MODE=lock` for prerequisite locking. Basic selection APIs return 0 submitted, 1 cancelled, 2 invalid or unavailable, and 3 for a bound Back action.
