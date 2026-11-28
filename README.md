@@ -23,7 +23,7 @@ Exercised on macOS; other platforms are not yet verified.
 Use a pinned release asset; no build step is needed:
 
 ```bash
-curl -fsSLO https://github.com/undervoke/bash-prompts/releases/download/v0.15.0/bash-prompts.sh
+curl -fsSLO https://github.com/undervoke/bash-prompts/releases/download/v0.16.0/bash-prompts.sh
 source ./bash-prompts.sh
 ```
 
@@ -836,7 +836,7 @@ The replaced j/k, a/n and q/Q bindings are inactive in this example.
 from `lib/bash-prompts.sh` and `lib/bash-prompts/`; the output is
 deterministic and ignored by Git. To publish, set `PICK_VERSION`, add the
 version's section to [CHANGELOG.md](CHANGELOG.md), then push the matching tag
-(`v0.15.0` for `"0.15.0"`): the release workflow rebuilds the bundle, checks
+(`v0.16.0` for `"0.16.0"`): the release workflow rebuilds the bundle, checks
 it, and attaches `bash-prompts.sh` and `LICENSE` to the GitHub Release, with
 that section as its notes.
 

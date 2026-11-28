@@ -2,6 +2,20 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.16.0 - 2026-11-29
+
+- Containers nest: `pick_group`'s fourth argument, or `PICK_GROUP_LAYOUT` beside `PICK_GROUP_ID`, gives any tab or left tab a `tabs` or `side` layout of its own. `PICK_TABS=1` and `PICK_LEFTTABS=1` still set the root. A path holds up to four containers, including the root.
+  - In a tab bar, Left and Right switch tabs and Down goes in. In a column, Up and Down switch tabs and Right goes in. Toggle or Edit also goes in. Up from a bar, or from the first tab of a column, goes out. Esc steps out one level.
+  - `[` `]` step through the root's entries, including tabs at any depth. A column below the root is one step and reopens at the tab it showed last.
+  - The first tab frame is heavy and deeper ones are light. When room runs short, columns become bars from the inside out, then every tab frame becomes a bar.
+  - `PICK_TAB` may name any group on the way to a page, and reports the active page.
+  - A misspelled layout, a layout on a section of a column or among the rows of a page, or a fifth container is an input error.
+  - `examples/containers.sh` (`./demo containers`) shows tabs inside a left column inside a tab.
+- `PICK_SUBTABS` and the list form of `PICK_LEFTTABS` keep working where they did.
+- Keys on large pages of tabs respond slightly faster.
+
+Existing prompts look and behave as in 0.15.0.
+
 ## 0.15.0 - 2026-11-27
 
 - `PICK_LEFTTABS` may list IDs of tabs and sub-tabs: their page holds a column of left tabs beside its rows, inside their frames, while other tabs keep their layout. `PICK_LEFTTABS=1` still shows left tabs in place of the tabs.
