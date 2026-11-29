@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.16.1 - 2026-11-29
+
+- Large prompts open faster and respond more quickly to held arrow keys. Queued keys are applied in order before the next redraw.
+- Redraws reuse text measurements and left-column layout, and group counts update when values or selections change.
+
 ## 0.16.0 - 2026-11-29
 
 - Containers nest: `pick_group`'s fourth argument, or `PICK_GROUP_LAYOUT` beside `PICK_GROUP_ID`, gives any tab or left tab a `tabs` or `side` layout of its own. `PICK_TABS=1` and `PICK_LEFTTABS=1` still set the root. A path holds up to four containers, including the root.
