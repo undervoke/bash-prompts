@@ -54,7 +54,7 @@ pick_prepare_choices() {
         fi
         pick_split_csv "${PICK_DEPS[i]-}"
         for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
-            j=$(pick_find_id "${PICK_SPLIT[k]}")
+            pick_find_id_into "${PICK_SPLIT[k]}" j
             if ((j < 0)); then
                 pick_err "'${PICK_LABEL[i]}' requires unknown '${PICK_SPLIT[k]}'"
                 return 1
@@ -254,6 +254,7 @@ pick_take_value() {
     local idx=$1 i also= notes=
     local -a before=("${PICK_RESULT[@]}")
     PICK_CHOICE[idx]=$2
+    PICK_COUNTS_DIRTY=1
     [[ -z ${PICK_EDIT[idx]-} ]] || pick_keep "$idx" "$2"
     pick_settle
     pick_on_change "$idx"

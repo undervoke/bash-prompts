@@ -100,19 +100,17 @@ pick_hint() {
     [[ -z $line ]] || PICK_HINT[${#PICK_HINT[@]}]=$line
 }
 
-pick_read_escape() {
-    # Sets seq to the byte after Esc, or empty for a lone Esc. dd honors the
-    # 0.1-second terminal timeout set up in pick_setup_term.
-    # Preserve a newline follower: command substitution alone would strip
-    # it and incorrectly treat Esc followed by Enter as a lone Esc.
+pick_read_byte() {
+    # dd honors the terminal's VMIN/VTIME; Bash 3.2 read -n imposes VMIN=1.
+    # Keep a trailing newline so Enter is distinguishable from no input.
     seq=$(dd bs=1 count=1 2>/dev/null; printf '.')
     seq=${seq%.}
 }
 
 pick_read_key() {
-    # Sets PICK_PRESSED to the next key, or to nothing for an unknown one.
-    # Returns 1 when a signal or a lost terminal ends the prompt, and 2 when
-    # the terminal was resized.
+    # With $1=1, only start a key if input is queued. Once started, finish
+    # decoding it as usual. Returns 1 on cancellation/lost terminal and
+    # 2 on resize or an empty queue (the caller should render).
     local start seq part
     # The read carries a one-second timeout as an interrupt backstop:
     # a returning caller trap resumes inside read, so without it the
@@ -121,21 +119,37 @@ pick_read_key() {
     # only elapsed time distinguishes the two on Bash 3.2, where both
     # report the same status.
     PICK_PRESSED=
-    while true; do
-        start=$SECONDS
-        if IFS= read -rsn1 -t 1 PICK_PRESSED; then break; fi
+    if [[ ${1:-0} == 1 ]]; then
+        pick_read_byte
         [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
-        ((SECONDS - start >= 1)) || return 1
-        # The timeout tick also picks up a resized terminal.
-        pick_term_size
-        [[ $PICK_TROWS == "$PICK_PREV_ROWS" && $PICK_TCOLS == "$PICK_PREV_COLS" ]] || return 2
-    done
+        [[ -n $seq ]] || return 2
+        PICK_PRESSED=$seq
+    else
+        while true; do
+            start=$SECONDS
+            if IFS= read -rsn1 -t 1 PICK_PRESSED; then break; fi
+            [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
+            ((SECONDS - start >= 1)) || return 1
+            # The timeout tick also picks up a resized terminal.
+            pick_term_size
+            [[ $PICK_TROWS == "$PICK_PREV_ROWS" && $PICK_TCOLS == "$PICK_PREV_COLS" ]] || return 2
+        done
+    fi
     # A key that arrived after a returning handler fired must not be
     # dispatched: the terminal is already restored, so cancel instead
     # of acting on stale input.
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     if [[ $PICK_PRESSED == $'\e' ]]; then
-        pick_read_escape
+        pick_read_byte
+        if [[ -z $seq ]]; then
+            # Give a split sequence the same 0.1s grace as a lone Esc.
+            [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
+            stty time 1 || return 1
+            [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
+            pick_read_byte
+            [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
+            stty time 0 || return 1
+        fi
         if [[ -n $seq ]]; then
             case $seq in
                 '['|'O')

@@ -2,11 +2,17 @@
 # Function definitions only; sourced in the caller shell by lib/bash-prompts.sh.
 
 pick_group_index() {
-    local id=$1 g
-    PICK_GROUP_INDEX=-1
-    for ((g=${2:-0}; g<${#PICK_GID[@]}; g++)); do
-        if [[ ${PICK_GID[g]} == "$id" ]]; then PICK_GROUP_INDEX=$g; break; fi
-    done
+    if [[ -z $1 && ${2:-0} == 0 ]]; then PICK_GROUP_INDEX=0; return 0; fi
+    local slot PICK_INDEX_AT
+    pick_id_bucket "$1"
+    pick_index_lookup "$1" "${PICK_GROUP_MAP[slot]-}" PICK_GID
+    PICK_GROUP_INDEX=$PICK_INDEX_AT
+}
+
+pick_group_index_add() {
+    local slot
+    pick_id_bucket "$1"
+    PICK_GROUP_MAP[slot]+=" $2"
 }
 
 pick_resolve_group() {
@@ -89,6 +95,7 @@ pick_separator() {
 
 pick_build_focus() {
     local i g parent id s
+    local -a PICK_GROUP_MAP=()
     case ${PICK_MAX_GROUP_DEPTH-} in
         ''|*[!0-9]*) pick_err 'PICK_MAX_GROUP_DEPTH must be a positive integer'; return 1 ;;
     esac
@@ -122,6 +129,7 @@ pick_build_focus() {
         g=${#PICK_GID[@]}
         PICK_GID[g]=$id
         PICK_GLABEL[g]=${PICK_GROUP_LABEL[i]-$id}
+        pick_group_index_add "$id" "$g"
     done
     for ((g=1; g<${#PICK_GID[@]}; g++)); do
         parent=${PICK_GROUP_PARENT[g - 1]-}
@@ -154,6 +162,7 @@ pick_build_focus() {
             PICK_GID[g]=$id; PICK_GLABEL[g]=$id; PICK_GPARENT[g]=0
             PICK_GDEPTH[g]=1; PICK_GLEVEL[g]=0
             [[ -z $id ]] || PICK_GLEVEL[g]=1
+            pick_group_index_add "$id" "$g"
         fi
         PICK_IGROUP[i]=$g
         pick_link_group "$g"
@@ -163,7 +172,7 @@ pick_build_focus() {
         id=${PICK_SEPARATOR_BEFORE[s]}
         i=-1
         if [[ -n $id ]]; then
-            i=$(pick_find_id "$id")
+            pick_find_id_into "$id" i
             if ((i < 0)); then
                 pick_err "separator refers to unknown item '$id'"
                 return 1
@@ -275,8 +284,9 @@ pick_group_totals() {
 }
 
 pick_count_groups() {
-    # Counts checked or changed rows per group for this frame, then adds
-    # each count to its ancestors.
+    # Counts checked or changed rows per group, then adds each count to
+    # its ancestors.
+    PICK_COUNTS_DIRTY=0
     local i g up
     local -a sel=()
     for i in "${!PICK_IGROUP[@]}"; do

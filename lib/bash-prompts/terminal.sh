@@ -42,9 +42,8 @@ pick_setup_term() {
     PICK_SAVED_STTY=$(stty -g) || return 1
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     # ISIG stays enabled so Ctrl-C still reaches the caller's signal handler.
-    # Bash's own read -n imposes VMIN=1 for its duration; min/time here only
-    # bound pick_read_escape, so a lone Esc resolves after 0.1 seconds.
-    stty -echo -icanon min 0 time 1 || return 1
+    # Blocking read -n sets VMIN=1 itself; dd uses zero to poll queued input.
+    stty -echo -icanon min 0 time 0 || return 1
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     # Capability checks stay silent; the sequences below go to the terminal.
     if tput clear >/dev/null 2>&1; then PICK_CLEAR=1; else PICK_CLEAR=0; fi
@@ -182,14 +181,7 @@ pick_prepare_text() {
 }
 
 pick_clip() {
-    # $1 = text, $2 = cells; sets PICK_CLIPPED to the longest prefix that
-    # fits and PICK_WIDTH to its width. Each painted element must stay one physical row, because inline
-    # repainting moves up by element count. Non-ASCII text is measured in
-    # UTF-8 bytes: characters from U+2000 up (CJK, Hangul, kana, fullwidth
-    # forms, emoji, and ambiguous-width symbols) count as two cells. Narrow
-    # ones among them are overcounted, which clips early but never wraps,
-    # except that arrows and technical symbols, which show keys, and box
-    # drawing, which frames tabs, are exact.
+    # Sets PICK_CLIPPED and PICK_WIDTH for the given text and cell budget.
     local text=$1 max=$2
     if ((max <= 0)); then PICK_CLIPPED=; PICK_WIDTH=0; return 0; fi
     if [[ $text != *[![:ascii:]]* ]]; then
@@ -197,7 +189,34 @@ pick_clip() {
         PICK_WIDTH=${#PICK_CLIPPED}
         return 0
     fi
-    local LC_ALL=C
+    if [[ ${PICK_CLIP_CACHE:-0} != 1 ]]; then pick_clip_utf8 "$text" "$max"; return; fi
+
+    local slot k key=$max:$text IFS=' '
+    pick_index_bucket "$text" "$max"
+    for k in ${PICK_CLIP_MAP[slot]-}; do
+        [ "${PICK_CLIP_KEYS[k]}" = "$key" ] || continue
+        PICK_CLIPPED=${PICK_CLIP_TEXT[k]}
+        PICK_WIDTH=${PICK_CLIP_WIDTH[k]}
+        return 0
+    done
+    # Bound the cache even if labels, values, or viewport dimensions keep changing.
+    if ((${#PICK_CLIP_KEYS[@]} == 512)); then
+        PICK_CLIP_MAP=(); PICK_CLIP_KEYS=(); PICK_CLIP_TEXT=(); PICK_CLIP_WIDTH=()
+    fi
+    k=${#PICK_CLIP_KEYS[@]}
+    PICK_CLIP_MAP[slot]+=" $k"
+    PICK_CLIP_KEYS[k]=$key
+    pick_clip_utf8 "$text" "$max"
+    PICK_CLIP_TEXT[k]=$PICK_CLIPPED
+    PICK_CLIP_WIDTH[k]=$PICK_WIDTH
+}
+
+pick_clip_utf8() {
+    # Each painted element must stay one physical row, because inline
+    # repainting moves up by element count. Characters from U+2000 up
+    # usually count as two cells; arrows, technical symbols and box
+    # drawing have narrower exceptions.
+    local LC_ALL=C text=$1 max=$2
     local n=${#text} i=0 w=0 b c len cw
     while ((i < n)); do
         b=${text:i:1}

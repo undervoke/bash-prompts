@@ -168,7 +168,7 @@ pick_render() {
         pick_paint "$rows" "$cols"
         return
     fi
-    [[ $PICK_MODE == single ]] || pick_count_groups
+    [[ $PICK_MODE == single ]] || ((!PICK_COUNTS_DIRTY)) || pick_count_groups
     if pick_at_side_submit; then bare=1; depth=1; fi
     pick_plan_frame "$rows" "$width"
     total=${#PICK_DKIND[@]}
@@ -401,16 +401,33 @@ pick_side_cap() {
 }
 
 pick_side_list() {
-    # $1 = path index, $2 = width. Plans the column's section and entry
-    # rows, active box position, and width (at most one third of the panel).
-    local level=$1 group=${PICK_PATH[$1]} i g head=-1 cells=0 max=$(($2 / 3)) IFS=' '
-    local -a entries=(${PICK_ENTRIES[group]}) lines=()
-    local at=${PICK_ENTRY_AT[group]}
-    for ((i=0; i<${#entries[@]}; i++)); do
-        g=${entries[i]}
+    # $1 = path index, $2 = width. The column's section rows and natural
+    # width are fixed; only the active entry adds borders.
+    local level=$1 group=${PICK_PATH[$1]} g at cells max=$(($2 / 3)) IFS=' '
+    local -a entries=(${PICK_ENTRIES[group]}) lines
+    [[ -n ${PICK_SIDE_LINES[group]+set} ]] || pick_prepare_side "$group" "${entries[@]}"
+    g=${entries[PICK_ENTRY_AT[group]]}
+    at=${PICK_SIDE_ROW[g]}
+    cells=${PICK_SIDE_WIDTH[group]}
+    layout_active_row[level]=$at
+    layout_cells[level]=$((cells <= max ? cells : max))
+    if ((g == PICK_SUBMIT_GROUP)); then
+        layout_column[level]=${PICK_SIDE_LINES[group]}
+    else
+        lines=(${PICK_SIDE_LINES[group]})
+        lines=("${lines[@]:0:at}" top "active:$g" bottom "${lines[@]:at+1}")
+        layout_column[level]="${lines[*]}"
+    fi
+}
+
+pick_prepare_side() {
+    local group=$1 g head=-1 cells=0 IFS=' '
+    local -a lines=()
+    shift
+    for g in "$@"; do
         if ((g == PICK_SUBMIT_GROUP)); then
             lines+=(blank)
-            ((i != at)) || layout_active_row[level]=${#lines[@]}
+            PICK_SIDE_ROW[g]=${#lines[@]}
             lines+=("submit:$g")
             pick_side_measure "$g" 2
             continue
@@ -421,14 +438,12 @@ pick_side_list() {
             lines+=("header:$head")
             pick_side_measure "$head" 2
         fi
-        if ((i == at)); then
-            layout_active_row[level]=${#lines[@]}
-            lines+=(top "active:$g" bottom)
-        else lines+=("tab:$g"); fi
+        PICK_SIDE_ROW[g]=${#lines[@]}
+        lines+=("tab:$g")
         pick_side_measure "$g" 4
     done
-    layout_column[level]="${lines[*]}"
-    layout_cells[level]=$((cells <= max ? cells : max))
+    PICK_SIDE_LINES[group]="${lines[*]}"
+    PICK_SIDE_WIDTH[group]=$cells
 }
 
 pick_side_measure() {
@@ -460,8 +475,14 @@ pick_side_cell() {
         submit) indent=2; ((!$3 || !bare)) || role=TAB ;;
         *) printf -v PICK_TEXT '%*s' "$cells" ''; PICK_TEXT+="$wall "; return 0 ;;
     esac
-    pick_group_title "${1#*:}"
-    pick_fit "$PICK_TITLE" "$((cells - indent - 2))"
+    local g=${1#*:} cols=$((cells - indent - 2))
+    pick_group_title "$g"
+    if [[ ${PICK_SIDE_COLS[g]-} != "$cols" || ${PICK_SIDE_TEXT[g]-} != "$PICK_TITLE" ]]; then
+        pick_fit "$PICK_TITLE" "$cols"
+        PICK_SIDE_COLS[g]=$cols
+        PICK_SIDE_TEXT[g]=$PICK_TITLE
+        PICK_SIDE_FIT[g]=$PICK_FITTED
+    else PICK_FITTED=${PICK_SIDE_FIT[g]}; fi
     label=${PICK_FITTED%"${PICK_FITTED##*[! ]}"}
     printf -v lead '%*s' "$((indent - 1))" ''
     seg=" $label "
@@ -673,7 +694,7 @@ pick_item_line() {
     elif [[ $PICK_MODE == dependencies ]]; then
         pick_split_csv "${PICK_DEPS[idx]-}"
         for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
-            j=$(pick_find_id "${PICK_SPLIT[k]}")
+            pick_find_id_into "${PICK_SPLIT[k]}" j
             [[ $j -lt 0 ]] && continue
             [[ -z $reqs ]] || reqs="$reqs, "
             reqs="$reqs${PICK_LABEL[j]}"

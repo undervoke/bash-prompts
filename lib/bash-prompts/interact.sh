@@ -3,6 +3,7 @@
 
 pick_run() {
     local PICK_MODE=dependencies PICK_ALLOW_EMPTY=0 PICK_ALLOW_BACK=0 PICK_PRESERVE_INITIAL=0 i
+    local -a PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
     case ${PICK_DEPENDENCY_MODE:-cascade} in
         cascade|lock) ;;
         *) pick_err "unknown dependency mode '${PICK_DEPENDENCY_MODE}'"; return 1 ;;
@@ -10,12 +11,16 @@ pick_run() {
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         PICK_DIRECT[i]=0; PICK_STATE[i]=0; PICK_AUTO[i]=0
     done
-    pick_close || return 1
+    pick_validate_items || return 1
+    pick_close_indexed || return 1
     if pick_interact; then return 0; else return 1; fi
 }
 
 pick_interact() {
-    local rc=1 i got
+    local rc=1 i got pending=0 PICK_COUNTS_DIRTY=1 PICK_CLIP_CACHE=1
+    local -a PICK_SIDE_LINES=() PICK_SIDE_ROW=() PICK_SIDE_WIDTH=()
+    local -a PICK_SIDE_TEXT=() PICK_SIDE_COLS=() PICK_SIDE_FIT=()
+    local -a PICK_CLIP_MAP=() PICK_CLIP_KEYS=() PICK_CLIP_TEXT=() PICK_CLIP_WIDTH=()
     pick_prepare_keys || return 2
     pick_prepare_text
     pick_build_focus || return 2
@@ -49,21 +54,26 @@ pick_interact() {
     pick_recalc_locks
     while true; do
         if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
-        # A refused render (pending interrupt, or an unpaintable terminal)
-        # ends the session instead of blocking for keys on a dead screen.
-        pick_render || { rc=1; break; }
-        if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
-        if ((PICK_EDIT_FIRST)); then
-            PICK_EDIT_FIRST=0
-            pick_change_value
-            continue
+        if ((!pending)); then
+            # A refused render ends the session instead of waiting for input.
+            pick_render || { rc=1; break; }
+            if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
+            if ((PICK_EDIT_FIRST)); then
+                PICK_EDIT_FIRST=0
+                pick_change_value
+                continue
+            fi
         fi
         got=0
-        pick_read_key || got=$?
+        pick_read_key "$pending" || got=$?
         ((got != 1)) || { rc=1; break; }
-        ((got != 2)) || continue
+        if ((got == 2)); then pending=0; continue; fi
+        pending=1
         pick_key_action "$PICK_PRESSED"
-        if ((PICK_CONFIRMING)); then pick_confirm_action
+        if ((PICK_CONFIRMING)); then
+            # The review frame clamps its scroll offset after each key.
+            pending=0
+            pick_confirm_action
         else
             pick_layout_action
             pick_page_action
@@ -92,7 +102,7 @@ pick_interact() {
                 if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
                 if [[ $PICK_MODE == dependencies && ${PICK_ALLOW_EMPTY:-0} == 0 && $(pick_sel_count) == 0 ]]; then pick_message "$PICK_STYLE_ERROR" "Check at least one item to submit."
                 elif [[ $PICK_MODE == choices ]] && pick_refuse_choices; then :
-                elif [[ $PICK_MODE == choices && -n ${PICK_CONFIRM_PROMPT-} ]]; then pick_confirm_open
+                elif [[ $PICK_MODE == choices && -n ${PICK_CONFIRM_PROMPT-} ]]; then pick_confirm_open; pending=0
                 else rc=0; break; fi
                 ;;
         esac
@@ -109,9 +119,10 @@ pick_interact() {
 
 pick_select() {
     local PICK_MODE=single PICK_INITIAL_INDEX=-1 index
+    local -a PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
     pick_validate_items || return 2
     if [[ ${PICK_VALUE+x} ]]; then
-        index=$(pick_find_id "$PICK_VALUE")
+        pick_find_id_into "$PICK_VALUE" index
         if ((index < 0)); then
             pick_err "unknown initial ID '$PICK_VALUE'"
             return 2
@@ -133,6 +144,7 @@ pick_select() {
 
 pick_multiselect() {
     local PICK_MODE=multi i
+    local -a PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
     pick_validate_items || return 2
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         if [[ ${PICK_VALID[i]:-1} != 0 && ${PICK_STATE[i]:-0} == 1 ]]; then PICK_STATE[i]=1
@@ -143,7 +155,7 @@ pick_multiselect() {
 
 pick_dependencies() {
     local PICK_MODE=dependencies PICK_ALLOW_EMPTY=1 PICK_ALLOW_BACK=1 PICK_PRESERVE_INITIAL=1 i
-    local -a initial=("${PICK_STATE[@]}")
+    local -a initial=("${PICK_STATE[@]}") PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
     case ${PICK_DEPENDENCY_MODE:-cascade} in
         cascade|lock) ;;
         *) pick_err "unknown dependency mode '${PICK_DEPENDENCY_MODE}'"; return 2 ;;
@@ -154,7 +166,8 @@ pick_dependencies() {
         PICK_AUTO[i]=0
     done
     # Validate the graph without changing the caller's preselected baseline.
-    pick_close || return 2
+    pick_validate_items || return 2
+    pick_close_indexed || return 2
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         if [[ ${PICK_VALID[i]:-1} != 0 && ${initial[i]:-0} == 1 ]]; then
             PICK_DIRECT[i]=1; PICK_STATE[i]=1
@@ -165,6 +178,7 @@ pick_dependencies() {
 
 pick_choices() {
     local PICK_MODE=choices
+    local -a PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
     pick_validate_items || return 2
     pick_prepare_choices || return 2
     pick_interact

@@ -53,17 +53,54 @@ pick_find_id() {
     printf '%s' "-1"
 }
 
+pick_index_bucket() {
+    # Mix sampled bytes into the caller's slot so shared prefixes and
+    # suffixes do not concentrate the usual IDs in one bucket.
+    local LC_ALL=C first middle last prev
+    printf -v first '%d' "'${1:0:1}"
+    printf -v middle '%d' "'${1:${#1}/2:1}"
+    printf -v last '%d' "'${1: -1:1}"
+    printf -v prev '%d' "'${1: -2:1}"
+    slot=$(((first * 31 + middle * 13 + last * 17 + prev * 7 + ${#1} + ${2:-0}) & 255))
+}
+
+pick_id_bucket() {
+    # Case-insensitive shell matching can equate keys with different hashes.
+    if shopt -q nocasematch; then slot=0; else pick_index_bucket "$1"; fi
+}
+
+pick_index_lookup() {
+    # $2 contains only row indices; $3 names the array of their keys.
+    local k ref IFS=' '
+    PICK_INDEX_AT=-1
+    for k in $2; do
+        ref="$3[$k]"
+        if [[ ${!ref} == "$1" ]]; then PICK_INDEX_AT=$k; break; fi
+    done
+}
+
 pick_validate_items() {
-    local i j id
+    local i id slot PICK_INDEX_AT
+    PICK_ITEM_MAP=(); PICK_ITEM_KEYS=()
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         id=${PICK_ID[i]-${PICK_LABEL[i]}}
-        for ((j=0; j<i; j++)); do
-            if [[ ${PICK_ID[j]-${PICK_LABEL[j]}} == "$id" ]]; then
-                pick_err "duplicate ID '$id'"
-                return 1
-            fi
-        done
+        pick_id_bucket "$id"
+        pick_index_lookup "$id" "${PICK_ITEM_MAP[slot]-}" PICK_ITEM_KEYS
+        if ((PICK_INDEX_AT >= 0)); then
+            pick_err "duplicate ID '$id'"
+            return 1
+        fi
+        PICK_ITEM_MAP[slot]+=" $i"
+        PICK_ITEM_KEYS[i]=$id
     done
+}
+
+pick_find_id_into() {
+    # $2 names the caller's result variable; the prompt owns the item index.
+    local slot PICK_INDEX_AT
+    pick_id_bucket "$1"
+    pick_index_lookup "$1" "${PICK_ITEM_MAP[slot]-}" PICK_ITEM_KEYS
+    printf -v "$2" '%s' "$PICK_INDEX_AT"
 }
 
 pick_find_label() {

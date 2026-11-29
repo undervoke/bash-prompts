@@ -26,11 +26,16 @@ pick_restore_snap() {
 }
 
 pick_close() {
+    local -a PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
+    pick_validate_items || return 1
+    pick_close_indexed
+}
+
+pick_close_indexed() {
     # Atomic closure of explicit and retained automatic choices.
     local n i k dep j b
     local -a expand
     n=${#PICK_LABEL[@]}
-    pick_validate_items || return 1
     pick_snapshot
     for ((i=0; i<n; i++)); do
         [[ ${PICK_VALID[i]:-1} == 0 ]] && continue
@@ -38,7 +43,7 @@ pick_close() {
         for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
             dep=${PICK_SPLIT[k]}
             [[ -n $dep ]] || { pick_err "'${PICK_LABEL[i]}' has an empty dependency entry"; return 1; }
-            j=$(pick_find_id "$dep")
+            pick_find_id_into "$dep" j
             if [[ $j -lt 0 ]]; then
                 pick_err "'${PICK_LABEL[i]}' requires unknown '$dep'"
                 return 1
@@ -86,7 +91,7 @@ pick_close() {
             for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
                 dep=${PICK_SPLIT[k]}
                 [[ -n $dep ]] || continue
-                j=$(pick_find_id "$dep")
+                pick_find_id_into "$dep" j
                 [[ $j -ge 0 ]] || continue
                 [[ ${PICK_VALID[j]:-1} != 0 ]] || continue
                 if [[ ${expand[j]} != 1 ]]; then expand[j]=1; changed=1; fi
@@ -107,7 +112,7 @@ pick_close() {
         for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
             dep=${PICK_SPLIT[k]}
             [[ -n $dep ]] || continue
-            j=$(pick_find_id "$dep")
+            pick_find_id_into "$dep" j
             [[ $j -ge 0 ]] || continue
             if [[ ${PICK_VALID[j]:-1} == 0 ]]; then
                 pick_err "'${PICK_LABEL[i]}' requires '$dep', which is not available"
@@ -179,7 +184,7 @@ pick_recalc_locks() {
 }
 
 pick_action() {
-    local action=$1 i idx
+    local action=$1 i idx state
     if [[ $PICK_MODE == dependencies ]]; then
         case $action in
             toggle) pick_toggle ;; all) pick_check_all ;; clear) pick_clear_directs ;;
@@ -192,12 +197,15 @@ pick_action() {
             idx=${PICK_FOCUS[PICK_CURSOR]}
             if [[ -n ${PICK_DISABLED[idx]:-} ]]; then pick_message "$PICK_STYLE_ERROR" "${PICK_DISABLED[idx]}"; return 0; fi
             PICK_STATE[idx]=$((1 - ${PICK_STATE[idx]:-0}))
+            PICK_COUNTS_DIRTY=1
             ;;
         all|clear)
             for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
                 [[ -z ${PICK_DISABLED[i]:-} ]] || continue
-                if [[ $action == all && ${PICK_VALID[i]:-1} != 0 ]]; then PICK_STATE[i]=1
-                else PICK_STATE[i]=0; fi
+                state=0
+                if [[ $action == all && ${PICK_VALID[i]:-1} != 0 ]]; then state=1; fi
+                [[ ${PICK_STATE[i]:-0} == "$state" ]] || PICK_COUNTS_DIRTY=1
+                PICK_STATE[i]=$state
             done
             ;;
     esac
@@ -223,7 +231,7 @@ pick_toggle() {
     # of scribbling over the terminal frame.
     PICK_QUIET=1
     PICK_MSG=
-    if ! pick_close; then
+    if ! pick_close_indexed; then
         PICK_DIRECT[idx]=0
         PICK_STATE[idx]=0
         PICK_QUIET=0
@@ -232,6 +240,7 @@ pick_toggle() {
     fi
     PICK_QUIET=0
     PICK_MSG=
+    PICK_COUNTS_DIRTY=1
     pick_recalc_locks
     return 0
 }
@@ -251,7 +260,7 @@ pick_deselect() {
             [[ ${PICK_STATE[i]:-0} == 1 ]] || continue
             pick_split_csv "${PICK_DEPS[i]:-}"
             for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
-                j=$(pick_find_id "${PICK_SPLIT[k]}")
+                pick_find_id_into "${PICK_SPLIT[k]}" j
                 if [[ $j -ge 0 && ${removed_rows[j]:-0} == 1 ]]; then
                     # Clear retained history too, so the next closure does
                     # not reintroduce the dependent or its removed prerequisite.
@@ -273,6 +282,7 @@ pick_deselect() {
         fi
     done
     PICK_MSG=
+    PICK_COUNTS_DIRTY=1
     [[ -z $removed ]] || pick_message "$PICK_STYLE_WARNING" "Also unchecked $removed."
     return 0
 }
@@ -296,7 +306,7 @@ pick_check_all() {
     done
     PICK_QUIET=1
     PICK_MSG=
-    if ! pick_close; then
+    if ! pick_close_indexed; then
         for ((i=0; i<n; i++)); do
             PICK_DIRECT[i]=${save_direct[i]:-0}
             PICK_STATE[i]=${save_state[i]:-0}
@@ -307,6 +317,7 @@ pick_check_all() {
         return 0
     fi
     PICK_QUIET=0
+    PICK_COUNTS_DIRTY=1
     pick_recalc_locks
     pick_message '' "Checked all items."
 }
@@ -330,7 +341,7 @@ pick_clear_directs() {
     done
     PICK_QUIET=1
     PICK_MSG=
-    if ! pick_close; then
+    if ! pick_close_indexed; then
         for ((i=0; i<n; i++)); do
             PICK_DIRECT[i]=${save_direct[i]:-0}
             PICK_STATE[i]=${save_state[i]:-0}
@@ -341,6 +352,7 @@ pick_clear_directs() {
         return 0
     fi
     PICK_QUIET=0
+    PICK_COUNTS_DIRTY=1
     pick_recalc_locks
     pick_message '' "Cleared your choices; auto-checked items stay until unchecked."
 }
