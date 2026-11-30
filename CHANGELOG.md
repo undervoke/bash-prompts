@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.17.1 - 2026-11-30
+
+- Keep search boxes and surrounding frames aligned by measuring ellipses and block characters as one terminal cell.
+- Reach a search box with the arrow keys from rows, tab bars, and left columns. Down in the box keeps the filter and resumes navigation below it.
+
 ## 0.17.0 - 2026-11-30
 
 - Opt-in search boxes filter the root (`PICK_ROOT_SEARCH`) or a tab, left tab, or page (`PICK_GROUP_SEARCH`). `/` opens the nearest box, Enter or Down keeps the filter, and Esc clears it. Set `PICK_FILTER_TEXT` to add searchable text to a row or `PICK_KEYS_SEARCH` to change the binding.
