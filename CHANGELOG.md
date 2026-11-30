@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.17.0 - 2026-11-30
+
+- Opt-in search boxes filter the root (`PICK_ROOT_SEARCH`) or a tab, left tab, or page (`PICK_GROUP_SEARCH`). `/` opens the nearest box, Enter or Down keeps the filter, and Esc clears it. Set `PICK_FILTER_TEXT` to add searchable text to a row or `PICK_KEYS_SEARCH` to change the binding.
+- Nested boxes combine their queries and show match counts. Filtering prunes empty branches while keeping Submit and recoverable boxes reachable. Hidden rows keep their values and still take part in dependencies, key clash checks, review, and submission.
+
 ## 0.16.1 - 2026-11-29
 
 - Large prompts open faster and respond more quickly to held arrow keys. Queued keys are applied in order before the next redraw.

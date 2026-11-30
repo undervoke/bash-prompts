@@ -23,7 +23,7 @@ Exercised on macOS; other platforms are not yet verified.
 Use a pinned release asset; no build step is needed:
 
 ```bash
-curl -fsSLO https://github.com/undervoke/bash-prompts/releases/download/v0.16.1/bash-prompts.sh
+curl -fsSLO https://github.com/undervoke/bash-prompts/releases/download/v0.17.0/bash-prompts.sh
 source ./bash-prompts.sh
 ```
 
@@ -426,9 +426,10 @@ To clear a kept filter, reopen its box and press Esc. Esc in the list still
 uses the usual navigation.
 
 Each whitespace-separated term must occur somewhere in the row's label,
-note, optional `PICK_FILTER_TEXT[i]`, or group labels below the search box.
-ASCII letters match irrespective of case. Each box remembers its own query
-while the prompt is open. Nested boxes apply all queries on a row's path.
+note, optional `PICK_FILTER_TEXT[i]`, or group labels below the search box,
+including left-column section headings. ASCII letters match irrespective of
+case. Each box remembers its own query while the prompt is open. Nested
+boxes apply all queries on a row's path.
 
 Filtering hides nonmatching rows and the tabs and headings that have no
 visible rows. A box with no matches remains reachable if the enclosing
@@ -871,7 +872,7 @@ The replaced j/k, a/n and q/Q bindings are inactive in this example.
 from `lib/bash-prompts.sh` and `lib/bash-prompts/`; the output is
 deterministic and ignored by Git. To publish, set `PICK_VERSION`, add the
 version's section to [CHANGELOG.md](CHANGELOG.md), then push the matching tag
-(`v0.16.1` for `"0.16.1"`): the release workflow rebuilds the bundle, checks
+(`v0.17.0` for `"0.17.0"`): the release workflow rebuilds the bundle, checks
 it, and attaches `bash-prompts.sh` and `LICENSE` to the GitHub Release, with
 that section as its notes.
 
