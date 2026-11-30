@@ -1,4 +1,4 @@
-# bash-prompts: the screen that lists the changes and asks to submit them.
+# bash-prompts: submit review, inline or on a confirmation screen.
 # Function definitions only; sourced in the caller shell by lib/bash-prompts.sh.
 
 pick_confirm_open() {
@@ -34,17 +34,183 @@ pick_confirm_action() {
     esac
 }
 
+pick_inplace_review() {
+    ((PICK_SUBMIT_GROUP >= 0)) && [[ -n $PICK_REVIEW_TITLE ]]
+}
+
+pick_at_submit_entry() {
+    pick_on_submit_page || pick_at_side_submit
+}
+
+pick_review_open() {
+    local status=0
+    PICK_REVIEW_NOTE=()
+    PICK_REVIEW_MESSAGE=
+    PICK_REVIEW_GENERATION=$PICK_VALUE_GENERATION
+    PICK_CONFIRM_PROMPT=$PICK_REVIEW_TITLE
+    PICK_CONFIRM_OFFSET=0
+    PICK_CONFIRM_COLS=
+    if [[ -n ${PICK_REVIEW_START-} ]]; then
+        PICK_REVIEW_HOOK=1
+        "$PICK_REVIEW_START" || status=$?
+        if [[ -n $PICK_REVIEW_PID ]]; then
+            PICK_REVIEW_STATE=running
+            if ((status)); then pick_review_cancel; pick_review_result "$status"; fi
+            PICK_REVIEW_HOOK=0
+            return 0
+        fi
+        if ((!status)); then pick_review_finish 0; return; fi
+        PICK_REVIEW_HOOK=0
+    elif [[ -n ${PICK_REVIEW-} ]]; then
+        PICK_REVIEW_HOOK=1
+        "$PICK_REVIEW" || status=$?
+        PICK_REVIEW_HOOK=0
+    fi
+    pick_review_result "$status"
+}
+
+pick_review_result() {
+    if (($1 == 0)); then PICK_REVIEW_STATE=ready
+    else PICK_REVIEW_STATE=refused; fi
+    PICK_CONFIRM_COLS=
+}
+
+pick_review_finish() {
+    local status=$1
+    PICK_REVIEW_HOOK=1
+    if [[ -n ${PICK_REVIEW_FINISH-} ]]; then
+        status=0
+        "$PICK_REVIEW_FINISH" "$1" || status=$?
+    fi
+    PICK_REVIEW_HOOK=0
+    pick_review_result "$status"
+}
+
+pick_review_cancel() {
+    [[ $PICK_REVIEW_STATE == running ]] || return 0
+    PICK_REVIEW_HOOK=1
+    PICK_REVIEW_STATE=paused
+    kill -KILL "$PICK_REVIEW_PID" 2>/dev/null || :
+    wait "$PICK_REVIEW_PID" 2>/dev/null || :
+    PICK_REVIEW_PID=
+    if [[ -n ${PICK_REVIEW_FINISH-} ]]; then "$PICK_REVIEW_FINISH" cancel || :; fi
+    PICK_CONFIRM_COLS=
+    PICK_REVIEW_HOOK=0
+}
+
+pick_review_wait() {
+    # While waiting, only navigation and cancellation reach the main loop.
+    # Submit presses are consumed here even if the job finishes on the next tick.
+    local got status
+    while true; do
+        if ! kill -0 "$PICK_REVIEW_PID" 2>/dev/null; then
+            status=0
+            PICK_REVIEW_HOOK=1
+            wait "$PICK_REVIEW_PID" 2>/dev/null || status=$?
+            PICK_REVIEW_PID=
+            pick_review_finish "$status"
+            return 2
+        fi
+        got=0
+        pick_read_key 0 1 || got=$?
+        ((got != 1)) || return 1
+        if ((got == 2)); then
+            [[ $PICK_TROWS == "$PICK_PREV_ROWS" && $PICK_TCOLS == "$PICK_PREV_COLS" ]] || return 2
+            continue
+        fi
+        pick_key_action "$PICK_PRESSED"
+        case $PICK_PRESSED in Esc|Backspace) pick_review_cancel; return 0 ;; esac
+        case $PICK_KEY_ACTION in
+            prev_tab|next_tab|leave|cancel|back) pick_review_cancel; return 0 ;;
+            up|down)
+                if pick_at_side_submit; then pick_review_cancel; fi
+                return 0
+                ;;
+            prev_value|next_value)
+                if ((PICK_LAYOUT_FOCUS)) && pick_on_submit_page; then pick_review_cancel; return 0; fi
+                ;;
+            toggle|edit)
+                if pick_on_submit_page && ((PICK_LAYOUT_FOCUS || PICK_CURSOR == 1)); then return 0; fi
+                ;;
+        esac
+    done
+}
+
+pick_review_action() {
+    # A bare side entry lends focus to its preview; a top page keeps its
+    # actions below the last preview line, beyond the scroll boundary.
+    local side=0 action=$PICK_KEY_ACTION
+    if pick_at_side_submit; then side=1; fi
+    if ((PICK_REVIEW_FOCUS)); then
+        if [[ $PICK_PRESSED == Esc ]]; then action=leave; fi
+        PICK_KEY_ACTION=
+        case $action in
+            up)
+                if ((PICK_CONFIRM_OFFSET > 0)); then PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET - 1))
+                elif ((!side)); then PICK_REVIEW_FOCUS=0; PICK_KEY_ACTION=leave; fi
+                ;;
+            down)
+                if ((PICK_CONFIRM_OFFSET < PICK_REVIEW_EDGE)); then PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET + 1))
+                elif ((!side)); then PICK_REVIEW_FOCUS=0; fi
+                ;;
+            prev_value) if ((side)); then PICK_REVIEW_FOCUS=0; fi ;;
+            leave) PICK_REVIEW_FOCUS=0; if ((!side)); then PICK_KEY_ACTION=leave; fi ;;
+            prev_tab|next_tab|cancel|back) PICK_REVIEW_FOCUS=0; PICK_KEY_ACTION=$action ;;
+        esac
+        return 0
+    fi
+    if [[ $PICK_REVIEW_STATE == paused ]]; then
+        # An escape may leave the active submit tab showing. Retry only
+        # when the user re-enters its page or asks to submit again.
+        case $PICK_PRESSED in Esc|Backspace) return 1 ;; esac
+        case $action in
+            submit) ;;
+            toggle|edit) ((side || PICK_LAYOUT_FOCUS || !PICK_CURSOR)) || return 1 ;;
+            next_value) ((side)) || return 1 ;;
+            down) ((!side && PICK_LAYOUT_FOCUS)) || return 1 ;;
+            *) return 1 ;;
+        esac
+        PICK_REVIEW_STATE=
+        if ((!side && PICK_LAYOUT_FOCUS)) && [[ $action == down || $action == toggle || $action == edit ]]; then
+            PICK_LAYOUT_FOCUS=0
+        fi
+        PICK_KEY_ACTION=
+        return 0
+    fi
+    [[ $PICK_REVIEW_STATE != running ]] || return 1
+    if ((side)) && [[ $action == next_value ]] && ((PICK_REVIEW_HEIGHT)); then
+        PICK_REVIEW_FOCUS=1
+    elif ((!side && !PICK_LAYOUT_FOCUS && !PICK_CURSOR && PICK_REVIEW_HEIGHT)) && [[ $action == up ]]; then
+        PICK_REVIEW_FOCUS=1
+        PICK_CONFIRM_OFFSET=$PICK_REVIEW_EDGE
+    else return 1; fi
+    PICK_KEY_ACTION=
+}
+
 pick_confirm_line() {
-    local n=${#PICK_CONFIRM_LINE[@]}
-    PICK_CONFIRM_LINE[n]=$1
-    PICK_CONFIRM_STYLE[n]=${2-}
-    PICK_CONFIRM_SPANS[n]=${3-}
+    local i n
+    local -a PICK_WRAPPED=() PICK_WRAPPED_SPANS=()
+    if ((${fold:-0} > 0)) && [[ -n $1 ]]; then pick_wrap "$1" "$fold" "${3-}" "${4-}"
+    else PICK_WRAPPED=("$1"); PICK_WRAPPED_SPANS=("${3-}"); fi
+    for i in "${!PICK_WRAPPED[@]}"; do
+        n=${#PICK_CONFIRM_LINE[@]}
+        PICK_CONFIRM_LINE[n]=${PICK_WRAPPED[i]}
+        PICK_CONFIRM_STYLE[n]=${2-}
+        PICK_CONFIRM_SPANS[n]=${PICK_WRAPPED_SPANS[i]}
+    done
+}
+
+pick_confirm_note() {
+    local fold=$1 prefix=$2 line
+    while IFS= read -r line; do
+        pick_confirm_line "$prefix$line" "$PICK_STYLE_MUTED" '' "$prefix"
+    done <<< "$3"
 }
 
 pick_confirm_build() {
     # $1 = width; fills the lines with the rows that change, and those the
     # review has a note for, under the headers of their groups.
-    local cols=$1 i j k g common width indent label=0 line was
+    local cols=$1 fold=${2:-0} i j k g common width indent label=0 line was
     local -a rows=() reverse path previous=() PICK_FOCUS=()
     PICK_CONFIRM_COLS=$cols
     PICK_CONFIRM_LINE=()
@@ -82,8 +248,10 @@ pick_confirm_build() {
         done
         previous=("${path[@]}")
         printf -v indent '%*s' "$((2 * PICK_GLEVEL[PICK_IGROUP[i]]))" ''
-        pick_fit "${PICK_LABEL[i]}" "$((label - ${#indent}))"
-        line=$indent$PICK_FITTED
+        width=$((label - ${#indent}))
+        pick_fit "${PICK_LABEL[i]}" "$width"
+        if ((fold)) && [[ $PICK_FITTED != "${PICK_LABEL[i]} "* ]]; then line="$indent${PICK_LABEL[i]} "
+        else line=$indent$PICK_FITTED; fi
         pick_format_value "$i" "${PICK_CURRENT[i]}"
         was=$PICK_TEXT
         if [[ ${PICK_RESULT[i]} == "${PICK_CURRENT[i]}" ]]; then pick_confirm_line "$line$was"
@@ -93,8 +261,57 @@ pick_confirm_build() {
             pick_confirm_line "$was$PICK_TEXT" '' "${#line} MUTED ${#was} CHANGED"
         fi
         [[ -n ${PICK_REVIEW_NOTE[i]-} ]] || continue
-        pick_wrap "${PICK_REVIEW_NOTE[i]}" "$((cols - ${#indent} - 2))"
-        for line in "${PICK_WRAPPED[@]}"; do pick_confirm_line "$indent  $line" "$PICK_STYLE_MUTED"; done
+        pick_confirm_note "$cols" "$indent  " "${PICK_REVIEW_NOTE[i]}"
+    done
+}
+
+pick_review_frame() {
+    # $1 = width, $2 = available preview rows (title included).
+    local cols=$1 h=$2 fold=$1 total end counter= title line d
+    PICK_REVIEW_HEIGHT=0
+    ((h > 0)) || return 0
+    if [[ $PICK_CONFIRM_COLS != "$cols" ]]; then
+        case $PICK_REVIEW_STATE in
+            ready) pick_confirm_build "$cols" "$cols" ;;
+            *)
+                PICK_CONFIRM_COLS=$cols
+                PICK_CONFIRM_LINE=(); PICK_CONFIRM_STYLE=(); PICK_CONFIRM_SPANS=()
+                case $PICK_REVIEW_STATE in
+                    running) pick_confirm_line 'Reviewing changes…' "$PICK_STYLE_MUTED" ;;
+                    paused) pick_confirm_line 'Review canceled.' "$PICK_STYLE_MUTED" ;;
+                    refused)
+                        while IFS= read -r line; do pick_confirm_line "$line" "$PICK_STYLE_ERROR"; done <<< "${PICK_REVIEW_MESSAGE:-These values cannot be submitted.}"
+                        ;;
+                esac
+                ;;
+        esac
+    fi
+    ((h == 1)) || h=$((h - 1))
+    total=${#PICK_CONFIRM_LINE[@]}
+    ((h <= total)) || h=$total
+    PICK_REVIEW_HEIGHT=$h
+    PICK_REVIEW_EDGE=$((total - h))
+    ((PICK_CONFIRM_OFFSET <= PICK_REVIEW_EDGE)) || PICK_CONFIRM_OFFSET=$PICK_REVIEW_EDGE
+    end=$((PICK_CONFIRM_OFFSET + h))
+    ((h == total)) || counter="  ($((PICK_CONFIRM_OFFSET + 1))-$end/$total)"
+    if (($2 > 1)); then
+        title=$PICK_CONFIRM_PROMPT
+        ((!PICK_REVIEW_FOCUS)) || title="> $title"
+        pick_clip "$title" "$((cols - ${#counter}))"
+        pick_frame_row "$PICK_CLIPPED$counter" "$PICK_STYLE_TITLE"
+    fi
+    for ((d=PICK_CONFIRM_OFFSET; d<end; d++)); do
+        pick_frame_row "${PICK_CONFIRM_LINE[d]}" "${PICK_CONFIRM_STYLE[d]}" "${PICK_CONFIRM_SPANS[d]}"
+    done
+}
+
+pick_submit_frame() {
+    local cols=$1 h=$2 d start=0 end=2
+    pick_review_frame "$cols" "$((h - 2))"
+    if ((h == 1)); then start=$PICK_CURSOR; end=$((start + 1)); fi
+    for ((d=start; d<end; d++)); do
+        pick_submit_line "$d"
+        pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE" "$PICK_ROW_SPANS"
     done
 }
 

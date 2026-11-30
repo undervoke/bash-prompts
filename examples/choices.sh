@@ -1,6 +1,6 @@
 #!/bin/bash
 # One value per row in tabs; rows turn off with what they require, and the last
-# tab leads to a confirmation.
+# tab previews the changes before submission.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
 

@@ -257,7 +257,9 @@ and with one cell around each label, so the rows of a sub-tab sit inside two:
 the active tab show in a panel beside the column, titled with its label, and
 the active tab is a box open toward the panel. The [submit tab](#submit-tab-and-confirmation)
 is the last item of the column, without a panel or a box. Toggle or Edit on it
-submits, through the confirmation if there is one. Blank lines separate the
+submits. When a diff is enabled, it appears beside the item without a panel
+frame. Right enters the diff, Up and Down scroll, and Left, Esc or Backspace
+returns to the item. Blank lines separate the
 sections. `PICK_LEFTTABS_FRAME=1` also frames the column and the panel, with
 `PICK_PROMPT` on the top border.
 
@@ -501,9 +503,10 @@ It uses the `0`/`1`/`2`/`3` return contract of `pick_multiselect`; on `3`,
 ### Submit tab and confirmation
 
 With `PICK_TABS=1`, `PICK_SUBMIT_TAB` names a root group without items, shown as
-the last tab. It holds two actions, Submit and Cancel, that Toggle runs. With
-`PICK_CONFIRM_PROMPT`, every submission first opens a screen that lists the rows
-that change, as their values before and after, and asks to submit or go back:
+the last tab. It holds two actions, Submit and Cancel, that Toggle runs. Set
+`PICK_CONFIRM_PROMPT` to show the before and after values above the actions.
+The diff includes changes in all groups, even rows hidden by search. Submit
+applies the displayed changes directly:
 
 ```bash
 pick_group submit 'Submit'
@@ -513,19 +516,31 @@ PICK_KEYS_TOGGLE=(Space Enter)
 PICK_KEYS_SUBMIT=()
 ```
 
-The empty Submit binding leaves Enter for Toggle, so submission goes through
-the Submit tab.
+The empty Submit binding leaves Enter for Toggle. A separate Submit shortcut
+first takes you to the preview if you're on another tab.
 
-The list takes no focus: Up and Down scroll it, Left and Right choose between
-Submit and Back, and Enter or Space runs the chosen one. Back and Cancel keys return
-to the rows as they were.
+On top tabs, Up from Submit enters the bottom of the diff; Up and Down scroll
+while the actions stay visible. Up at the top returns to the tab bar, and
+Down at the bottom returns to Submit. Esc or Backspace returns to the tab bar.
+
+Without a submit tab, the diff still opens in a separate confirmation: Up and
+Down scroll, Left and Right choose Submit or Back, and Enter or Space runs
+the chosen action.
 
 | Variable | Contract |
 |---|---|
-| `PICK_CONFIRM_PROMPT` | The line above the list. Empty submits without the screen. |
-| `PICK_REVIEW` | Function called before the screen opens. It finds the values in `PICK_RESULT`, and a nonzero status refuses them. It must not print or read standard input. |
-| `PICK_REVIEW_NOTE` | Filled by `PICK_REVIEW`: text below a row in the list. A row with one is listed even if it keeps its value. |
-| `PICK_REVIEW_MESSAGE` | Set by `PICK_REVIEW`: the reason of a refusal. |
+| `PICK_CONFIRM_PROMPT` | The title above the diff. Empty submits without a diff. |
+| `PICK_REVIEW` | Synchronous function called before the diff is shown. Reads `PICK_RESULT`; nonzero refuses submission. |
+| `PICK_REVIEW_START` | On a submit tab, replaces `PICK_REVIEW`. Launch the worker command directly in the background with its input and output redirected and set `PICK_REVIEW_PID` to its PID. Leave it empty for no job. Nonzero refuses immediately. |
+| `PICK_REVIEW_FINISH` | Takes the command's exit status (`0` if no job ran) and returns the review status. Receives `cancel` for cleanup after the picker kills and reaps the command. |
+| `PICK_REVIEW_NOTE` | Text a review adds below a row. That row is included even if its value is unchanged. |
+| `PICK_REVIEW_MESSAGE` | The reason a review refused submission. |
+
+Review hooks run in the caller shell without reading or writing to the terminal.
+While a background review runs, the preview shows “Reviewing changes…” and
+Submit waits for the result. Switching tabs, leaving with Esc or Backspace, or
+canceling the picker cancels the running job. Leaving the Submit item in a
+left column cancels it too. A completed result is reused until values change.
 
 ### Edit rows, formats, and columns
 
@@ -855,7 +870,7 @@ repeated labels with distinct IDs, and notes. `dependencies` shows
 transitive automatic selection and cascading deselection, then prints each
 selected ID as direct or auto with the selected IDs that require it; `lock`
 shows the alternative locking behavior. `choices` shows value rows in tabs,
-with rows that turn off with what they require, a submit tab, and a confirmation; `subtabs` shows a tab
+with rows that turn off with what they require and a submit tab with a diff; `subtabs` shows a tab
 whose sub-tabs share that frame, with headers inside a sub-tab; `lefttabs` shows
 tabs in a left column with a submit item, where a unified key sets the key of
 every application that is not locked, labels warn where they differ, and a

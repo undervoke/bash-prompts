@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## Unreleased
+
+- Submit tabs with `PICK_CONFIRM_PROMPT` show the scrollable diff in place and submit directly. Pickers without a submit tab still open the separate confirmation. `PICK_REVIEW_START` and `PICK_REVIEW_FINISH` let a submit tab review changes in the background.
+
 ## 0.19.0 - 2026-12-01
 
 - Value rows gain `PICK_LABEL_STYLE[i]=muted`, which paints the label dim like a note.

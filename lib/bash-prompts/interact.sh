@@ -18,6 +18,10 @@ pick_run() {
 
 pick_interact() {
     local rc=1 i got box pending=0 PICK_COUNTS_DIRTY=1 PICK_CLIP_CACHE=1
+    local PICK_VALUE_GENERATION=0 PICK_REVIEW_GENERATION=-1 PICK_REVIEW_STATE= PICK_REVIEW_PID=
+    local PICK_REVIEW_FOCUS=0 PICK_REVIEW_EDGE=0 PICK_REVIEW_HEIGHT=0 PICK_REVIEW_HOOK=0
+    local PICK_REVIEW_TITLE=${PICK_CONFIRM_PROMPT-}
+    local -a PICK_SIGNALS=(INT TERM)
     local -a PICK_SIDE_LINES=() PICK_SIDE_ROW=() PICK_SIDE_WIDTH=() PICK_SIDE_ENTRIES=()
     local -a PICK_SIDE_TEXT=() PICK_SIDE_COLS=() PICK_SIDE_FIT=()
     local -a PICK_CLIP_MAP=() PICK_CLIP_KEYS=() PICK_CLIP_TEXT=() PICK_CLIP_WIDTH=()
@@ -51,9 +55,9 @@ pick_interact() {
     PICK_PREV_COUNT=0
     PICK_PREV_ROWS=
     PICK_PREV_COLS=
-    pick_traps_save
-    trap 'pick_on_int' INT
-    trap 'pick_on_term' TERM
+    if pick_inplace_review && [[ -n ${PICK_REVIEW_START-} ]]; then PICK_SIGNALS+=(HUP QUIT); fi
+    pick_traps_save "${PICK_SIGNALS[@]}"
+    for i in "${PICK_SIGNALS[@]}"; do trap "pick_on_signal $i" "$i"; done
     if ! pick_setup_term; then
         pick_cleanup_term
         PICK_SAVED_STTY=
@@ -65,8 +69,18 @@ pick_interact() {
     pick_recalc_locks
     while true; do
         if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
+        if ((!pending && PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
+        if pick_inplace_review && pick_at_submit_entry; then
+            if [[ -z $PICK_REVIEW_STATE || ( $PICK_REVIEW_STATE != paused && $PICK_REVIEW_GENERATION != "$PICK_VALUE_GENERATION" ) ]]; then
+                pick_review_open
+                pending=0
+            fi
+        else
+            PICK_REVIEW_FOCUS=0
+            if [[ $PICK_REVIEW_STATE == running ]]; then pick_review_cancel; fi
+            [[ $PICK_REVIEW_STATE != paused ]] || PICK_REVIEW_STATE=
+        fi
         if ((!pending)); then
-            if ((PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
             # A refused render ends the session instead of waiting for input.
             pick_render || { rc=1; break; }
             if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
@@ -77,10 +91,14 @@ pick_interact() {
             fi
         fi
         got=0
-        pick_read_key "$pending" || got=$?
+        if [[ $PICK_REVIEW_STATE == running ]]; then
+            pick_review_wait || got=$?
+        else
+            pick_read_key "$pending" || got=$?
+        fi
         ((got != 1)) || { rc=1; break; }
         if ((got == 2)); then pending=0; continue; fi
-        pending=1
+        if [[ $PICK_REVIEW_STATE == running ]]; then pending=0; else pending=1; fi
         if ((PICK_SEARCH_EDIT >= 0)); then
             box=$PICK_SEARCH_EDIT
             pick_search_action
@@ -93,12 +111,16 @@ pick_interact() {
             pending=0
             pick_confirm_action
         else
-            pick_layout_action
-            if [[ $PICK_KEY_ACTION == search ]]; then
-                pick_search_open_nearest || :
-                continue
+            if pick_inplace_review && pick_at_submit_entry && pick_review_action; then
+                pending=0
+            else
+                pick_layout_action
+                if [[ $PICK_KEY_ACTION == search ]]; then
+                    pick_search_open_nearest || :
+                    continue
+                fi
+                pick_page_action
             fi
-            pick_page_action
             if ((PICK_SEARCH_EMPTY >= 0)); then
                 case $PICK_KEY_ACTION in
                     toggle|edit|prev_value|next_value) PICK_KEY_ACTION= ;;
@@ -135,11 +157,20 @@ pick_interact() {
                     : # no focusable row: empty-page behavior, no message
                 elif [[ $PICK_MODE == dependencies && ${PICK_ALLOW_EMPTY:-0} == 0 && $(pick_sel_count) == 0 ]]; then pick_message "$PICK_STYLE_ERROR" "Check at least one item to submit."
                 elif [[ $PICK_MODE == choices ]] && pick_refuse_choices; then :
+                elif pick_inplace_review; then
+                    if ! pick_at_submit_entry; then
+                        PICK_MSG=
+                        pick_open_entry "$PICK_SUBMIT_GROUP"
+                        if pick_on_submit_page; then PICK_LAYOUT_FOCUS=0; PICK_CURSOR=0; fi
+                        pending=0
+                    elif [[ $PICK_REVIEW_STATE == ready ]]; then rc=0; break; fi
                 elif [[ $PICK_MODE == choices && -n ${PICK_CONFIRM_PROMPT-} ]]; then pick_confirm_open; pending=0
                 else rc=0; break; fi
                 ;;
         esac
     done
+    pick_review_cancel
+    if [[ -n $PICK_GOT_SIGNAL ]] && ((PICK_TRAPS_ARMED)); then pick_on_signal "$PICK_GOT_SIGNAL"; fi
     pick_cleanup_term
     PICK_SAVED_STTY=
     pick_traps_restore

@@ -4,7 +4,7 @@
 # new one, and Left returns to the column. The unified key sets the key of
 # every application that is not locked, labels warn where an application's
 # key differs from it, and a locked one is red. Submit is an item of the
-# column that submits on Enter.
+# column that shows the changes and submits on Enter. Right opens the diff.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
 
@@ -12,6 +12,7 @@ PICK_PROMPT='Shared actions'
 PICK_LEFTTABS=1
 PICK_LEFTTABS_FRAME=1
 PICK_SUBMIT_TAB=submit
+PICK_CONFIRM_PROMPT='Apply these key changes?'
 PICK_TAB=find
 PICK_COLUMNS=('' 'Default key' 'Keybinding')
 PICK_KEYS_TOGGLE=(Space)

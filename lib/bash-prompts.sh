@@ -71,14 +71,19 @@
 #     been entered, and PICK_LABEL_STYLE; the rows then settle again and show
 #     again. Its own changes do not run it again.
 #   PICK_SUBMIT_TAB empty root group shown as the last entry: a tab with
-#     Submit and Cancel rows, or a side item with no page that submits on
-#     Toggle or Edit.
-#   PICK_CONFIRM_PROMPT when set, submission first opens a screen with this
-#     title that lists the rows that change and asks to submit or go back.
-#   PICK_REVIEW     function run before that screen opens; reads PICK_RESULT. A
-#     nonzero status refuses the values with PICK_REVIEW_MESSAGE.
-#   PICK_REVIEW_NOTE[i] set by it: text below the row on that screen, where a
-#     row that keeps its value is then listed too.
+#     Submit and Cancel rows, or a side item that submits on Toggle or Edit.
+#   PICK_CONFIRM_PROMPT title for the list of all changed rows. On a submit
+#     tab the list shows in place and Submit submits directly; without a tab
+#     it opens a separate confirmation. Empty submits without a list.
+#   PICK_REVIEW     synchronous function that reads PICK_RESULT before the
+#     list shows. A nonzero status refuses with PICK_REVIEW_MESSAGE.
+#   PICK_REVIEW_START for an inline review, replaces PICK_REVIEW. Starts a
+#     background command with input/output redirected and sets PICK_REVIEW_PID
+#     to its PID. Leave it empty for no job; nonzero refuses immediately.
+#   PICK_REVIEW_FINISH called with the job's exit status (0 if no job) to fill
+#     notes and return the review status, or 'cancel' to clean up after the
+#     picker kills and reaps it. The result is reused until values change.
+#   PICK_REVIEW_NOTE[i] review text below a row; includes it even if unchanged.
 #   PICK_CELLS[i]   tab-separated columns between the label and the value.
 #   PICK_COLUMNS    headers of the label, the cells, and the value.
 #   PICK_GROUP_COLUMNS[k] tab-separated headers in place of PICK_COLUMNS on the
@@ -208,6 +213,8 @@ PICK_LEFTTABS_FRAME=0
 PICK_SUBMIT_TAB=
 PICK_CONFIRM_PROMPT=
 PICK_REVIEW=
+PICK_REVIEW_START=
+PICK_REVIEW_FINISH=
 PICK_REVIEW_NOTE=()
 PICK_REVIEW_MESSAGE=
 PICK_SEPARATOR_BEFORE=()
@@ -360,6 +367,7 @@ PICK_HEAVY_BL=
 PICK_HEAVY_BR=
 PICK_RULE=
 PICK_WRAPPED=()
+PICK_WRAPPED_SPANS=()
 PICK_NOTES=
 PICK_LINE=
 PICK_EL=
@@ -387,8 +395,7 @@ PICK_STYLE_MUTED=
 PICK_STYLE_WARNING=
 PICK_STYLE_ERROR=
 PICK_STYLE_RESET=
-PICK_SAVED_INT=
-PICK_SAVED_TERM=
+PICK_SAVED_TRAPS=
 PICK_SAVED_STTY=
 PICK_TRAPS_ARMED=0
 PICK_SNAP_DIRECT=()

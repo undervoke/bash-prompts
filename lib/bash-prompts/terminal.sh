@@ -2,8 +2,7 @@
 # Function definitions only; sourced in the caller shell by lib/bash-prompts.sh.
 
 pick_traps_save() {
-    PICK_SAVED_INT=$(trap -p INT || true)
-    PICK_SAVED_TERM=$(trap -p TERM || true)
+    PICK_SAVED_TRAPS=$(trap -p "$@")
     PICK_TRAPS_ARMED=1
 }
 
@@ -11,29 +10,23 @@ pick_traps_restore() {
     # Idempotent: only the first call restores, so cleanup paths and signal
     # handlers cannot delete the caller's handlers by restoring twice.
     if ((PICK_TRAPS_ARMED)); then
-        if [[ -n $PICK_SAVED_INT ]]; then eval "$PICK_SAVED_INT"; else trap - INT; fi
-        if [[ -n $PICK_SAVED_TERM ]]; then eval "$PICK_SAVED_TERM"; else trap - TERM; fi
-        PICK_SAVED_INT=
-        PICK_SAVED_TERM=
+        trap - "${PICK_SIGNALS[@]}"
+        eval "$PICK_SAVED_TRAPS"
+        PICK_SAVED_TRAPS=
         PICK_TRAPS_ARMED=0
     fi
 }
 
-pick_on_int() {
+pick_on_signal() {
     # Mark the interrupt so the main loop stops instead of re-rendering.
     # The restored caller handler (if any) runs via the re-raised signal;
-    # with the default disposition the process terminates here with 130.
+    # finish starting or cleaning up a review before re-raising it.
+    PICK_GOT_SIGNAL=$1
+    ((!PICK_REVIEW_HOOK)) || return 0
+    pick_review_cancel
     pick_cleanup_term
     pick_traps_restore
-    PICK_GOT_SIGNAL=INT
-    kill -INT $$ || true
-}
-
-pick_on_term() {
-    pick_cleanup_term
-    pick_traps_restore
-    PICK_GOT_SIGNAL=TERM
-    kill -TERM $$ || true
+    kill -"$1" $$ || true
 }
 
 pick_setup_term() {
@@ -256,21 +249,45 @@ pick_clip_utf8() {
 }
 
 pick_wrap() {
-    # $1 = text, $2 = cells; fills PICK_WRAPPED with the text folded at
-    # spaces. A word wider than a line is left for painting to clip.
-    local text=$1 max=$2 line= word
-    PICK_WRAPPED=()
-    while true; do
-        word=${text%% *}
-        pick_clip "$line${line:+ }$word" "$max"
-        if [[ -n $line && $PICK_CLIPPED != "$line $word" ]]; then
-            PICK_WRAPPED[${#PICK_WRAPPED[@]}]=$line
-            line=$word
-        else line="$line${line:+ }$word"; fi
-        [[ $text == *' '* ]] || break
-        text=${text#* }
+    # $1 = text, $2 = cells, $3 = optional offset/role pairs, $4 = optional
+    # continuation prefix (up to half the width). Fills PICK_WRAPPED and
+    # PICK_WRAPPED_SPANS, folding at spaces or splitting overlong words.
+    local text=$1 max=$2 continuation=${4-} prefix= indent=0 pad=0
+    local start=0 end len=${#1} cut n k=0 role= spans IFS=' '
+    local -a parts=(${3-})
+    PICK_WRAPPED=(); PICK_WRAPPED_SPANS=()
+    ((max > 0)) || return 0
+    if [[ -n $continuation ]]; then
+        pick_clip "$continuation" "$((max / 2))"
+        if [[ $PICK_CLIPPED == "$continuation" ]]; then indent=$PICK_WIDTH
+        else continuation=; fi
+    fi
+    while ((start < len)); do
+        pick_clip "${text:start}" "$((max - pad))"
+        # On a one-cell line let painting clip a wide glyph, keeping it whole.
+        [[ -n $PICK_CLIPPED ]] || pick_clip "${text:start}" 2
+        end=$((start + ${#PICK_CLIPPED}))
+        if ((end < len)) && [[ ${text:end:1} != ' ' && $PICK_CLIPPED == *' '* ]]; then
+            cut=${PICK_CLIPPED% *}
+            if [[ $cut == *[!\ ]* ]]; then end=$((start + ${#cut})); fi
+        fi
+        while ((k < ${#parts[@]} && parts[k] <= start)); do
+            role=${parts[k + 1]}; k=$((k + 2))
+        done
+        spans=${role:+0 $role}
+        while ((k < ${#parts[@]} && parts[k] < end)); do
+            role=${parts[k + 1]}
+            spans="${spans:+$spans }$((parts[k] - start + ${#prefix})) $role"
+            k=$((k + 2))
+        done
+        n=${#PICK_WRAPPED[@]}
+        PICK_WRAPPED[n]=$prefix${text:start:end - start}
+        PICK_WRAPPED_SPANS[n]=$spans
+        start=$end
+        while [[ ${text:start:1} == ' ' ]]; do start=$((start + 1)); done
+        prefix=$continuation
+        pad=$indent
     done
-    [[ -z $line ]] || PICK_WRAPPED[${#PICK_WRAPPED[@]}]=$line
 }
 
 pick_paint_line() {

@@ -254,7 +254,7 @@ pick_edit_value() {
 pick_take_value() {
     # $1 = row, $2 = picked value; says what else it changed and whether the
     # key is taken, after any warning already shown.
-    local idx=$1 i also= notes=
+    local idx=$1 i changed=0 also= notes=
     local -a before=("${PICK_RESULT[@]}")
     PICK_CHOICE[idx]=$2
     PICK_COUNTS_DIRTY=1
@@ -262,9 +262,14 @@ pick_take_value() {
     pick_settle
     pick_on_change "$idx"
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
-        [[ $i != "$idx" && ${PICK_RESULT[i]} != "${before[i]}" ]] || continue
+        [[ ${PICK_RESULT[i]} != "${before[i]}" ]] || continue
+        changed=1
+        [[ $i != "$idx" ]] || continue
         also="${also:+$also, }${PICK_LABEL[i]}"
     done
+    if ((changed)); then
+        PICK_VALUE_GENERATION=$((PICK_VALUE_GENERATION + 1))
+    fi
     [[ -z $also ]] || notes="Also changed $also."
     if [[ -n ${PICK_CLASH[idx]-} ]]; then
         pick_row_names "$idx" "${PICK_CLASH[idx]}"

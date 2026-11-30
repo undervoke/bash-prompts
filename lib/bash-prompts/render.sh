@@ -58,7 +58,7 @@ pick_plan_width() {
 pick_plan_height() {
     # $1 = height, $2 = outer width. Reserves bars, title, messages, hints,
     # columns and spacers before deciding if the frames fit around the list.
-    local rows=$1 cols=$2 k extra=0 capacity room
+    local rows=$1 cols=$2 k extra=0 capacity room reserve=0
     [[ $PICK_MODE != choices ]] || pick_value_column "$inner"
     PICK_WRAPPED=()
     msg_style=$PICK_MSG_STYLE
@@ -93,6 +93,14 @@ pick_plan_height() {
         elif ((room >= search_boxes)); then search_rows=1; fi
         avail=$((avail - search_rows * search_boxes))
     fi
+    if ((review)); then
+        # Give the preview and actions space before optional page furniture.
+        avail=$((avail - extra - outer))
+        ((avail >= 0)) || return 1
+        reserve=$((bare ? 1 : 3))
+        ((avail >= reserve)) || reserve=$avail
+        avail=$((avail - reserve))
+    fi
     if ((avail > 0)); then show_title=1; avail=$((avail - 1)); fi
     msg_rows=${#PICK_WRAPPED[@]}
     ((msg_rows <= avail)) || msg_rows=$avail
@@ -100,14 +108,15 @@ pick_plan_height() {
     hint_rows=${#PICK_HINT[@]}
     ((hint_rows <= avail)) || hint_rows=$avail
     avail=$((avail - hint_rows))
-    if [[ $PICK_MODE == choices ]] && ((PICK_HEADED && avail > 0 && PICK_SEARCH_EMPTY < 0)); then show_columns=1; avail=$((avail - 1)); fi
+    if [[ $PICK_MODE == choices ]] && ((PICK_HEADED && avail > 0 && PICK_SEARCH_EMPTY < 0 && !review)); then show_columns=1; avail=$((avail - 1)); fi
     if ((avail > 0)); then spacer=1; avail=$((avail - 1)); fi
     if ((msg_rows > 0 && avail > 0)); then msg_spacer=1; avail=$((avail - 1)); fi
 
     # The root side frame uses the reserved title row and adds a bottom row.
-    avail=$((avail - extra - outer))
+    if ((review)); then avail=$((avail + reserve))
+    else avail=$((avail - extra - outer)); fi
     ((avail >= 0)) || return 1
-    if ((depth && avail > 0)) && [[ ${layout_mode[depth - 1]} == bar ]]; then
+    if ((depth && avail > reserve)) && [[ ${layout_mode[depth - 1]} == bar ]]; then
         tab_spacer=1; avail=$((avail - 1))
     fi
     capacity=$((avail + 1 + show_columns + tab_spacer))
@@ -163,7 +172,7 @@ pick_render() {
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     local rows cols width h d total drow title counter= pinned avail inner outer show_title show_columns
     local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 k frame_at=0 content
-    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end
+    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end review=0
     local -a layout_mode=() layout_width=() layout_head=() layout_top=() layout_room=() layout_indent=() layout_light=()
     local -a layout_cells=() layout_column=() layout_active_row=()
     pick_term_size
@@ -179,7 +188,7 @@ pick_render() {
     PICK_SEARCH_PAINT_BOX=-1
     width=$((cols - 1)) # The inline painter keeps the last column free.
     PICK_AT=$PICK_CURSOR
-    ((!PICK_LAYOUT_FOCUS && PICK_SEARCH_EMPTY < 0 && PICK_SEARCH_EDIT < 0)) || PICK_AT=-1
+    ((!PICK_LAYOUT_FOCUS && !PICK_REVIEW_FOCUS && PICK_SEARCH_EMPTY < 0 && PICK_SEARCH_EDIT < 0)) || PICK_AT=-1
     if ((PICK_AT >= 0)) && ! pick_focusable "${PICK_FOCUS[PICK_AT]:-}"; then PICK_AT=-1; fi
     pick_hint "$width"
     PICK_FRAME=(); PICK_FRAME_STYLE=(); PICK_FRAME_SPANS=()
@@ -191,6 +200,7 @@ pick_render() {
     fi
     [[ $PICK_MODE == single ]] || ((!PICK_COUNTS_DIRTY)) || pick_count_groups
     if pick_at_side_submit; then bare=1; depth=1; page_box=$PICK_SUBMIT_GROUP; fi
+    if pick_inplace_review && pick_at_submit_entry; then review=1; fi
     if ((PICK_SEARCH_EMPTY == 0 && depth)); then page_box=$PICK_SUBMIT_GROUP; fi
     if ((PICK_SEARCH_ENABLED && !bare)) && ! pick_on_submit_page; then
         for ((k=0; k<depth; k++)); do
@@ -218,7 +228,7 @@ pick_render() {
     if [[ -n ${PICK_PROMPT-} ]]; then title=$PICK_PROMPT
     elif [[ $PICK_MODE == single ]]; then title='Choose one item'
     else title='Select items'; fi
-    ((bare || total <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
+    ((bare || review || total <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
     # Shorten the prompt rather than the position it is followed by.
     pick_clip "$title" "$((width - ${#counter} - 6 * outer))"
     content=$frame_at
@@ -230,7 +240,10 @@ pick_render() {
     frame_at=$content
     ((tab_spacer)) && pick_frame_row ''
     if ((search_rows)) && [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then pick_search_frame "$page_box" "$inner"; fi
-    if ((PICK_SEARCH_EMPTY >= 0 && !bare)); then
+    if ((review)); then
+        if ((bare)); then pick_review_frame "$inner" "$((avail + 1))"
+        else pick_submit_frame "$inner" "$((avail + 1))"; fi
+    elif ((PICK_SEARCH_EMPTY >= 0 && !bare)); then
         title=${PICK_GLABEL[PICK_SEARCH_EMPTY]}
         pick_frame_row "No matches${title:+ under $title}. Correct with Backspace or clear with Esc." "$PICK_STYLE_MUTED"
     elif ((!bare)); then pick_page_frame "$h" "$drow"; fi
@@ -351,7 +364,7 @@ pick_group_title() {
 pick_wrap_container() {
     # $1 = path index. Fills the reserved prefix and surrounds the built
     # block through frame_at, leaving that cursor after the new block.
-    local level=$1 g=${PICK_PATH[$1]} cols=${layout_width[$1]} focus=$((PICK_LAYOUT_FOCUS == $1 + 1 && PICK_SEARCH_EDIT < 0))
+    local level=$1 g=${PICK_PATH[$1]} cols=${layout_width[$1]} focus=$((PICK_LAYOUT_FOCUS == $1 + 1 && PICK_SEARCH_EDIT < 0 && !PICK_REVIEW_FOCUS))
     local top=${layout_top[$1]} end=$frame_at at d IFS=' '
     ((layout_head[level])) || return 0
     if [[ ${layout_mode[level]} == side ]]; then pick_wrap_side "$level" "$g" "$focus"; return; fi
