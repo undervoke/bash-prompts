@@ -2,7 +2,7 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
-## Unreleased
+## 0.19.0 - 2026-12-01
 
 - Value rows gain `PICK_LABEL_STYLE[i]=muted`, which paints the label dim like a note.
 - `PICK_FOCUSABLE[i]=0` keeps a row visible while focus navigation skips it. Such a row cannot be edited directly. A page of only such rows behaves as empty.
