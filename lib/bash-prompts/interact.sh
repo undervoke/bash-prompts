@@ -18,12 +18,22 @@ pick_run() {
 
 pick_interact() {
     local rc=1 i got pending=0 PICK_COUNTS_DIRTY=1 PICK_CLIP_CACHE=1
-    local -a PICK_SIDE_LINES=() PICK_SIDE_ROW=() PICK_SIDE_WIDTH=()
+    local -a PICK_SIDE_LINES=() PICK_SIDE_ROW=() PICK_SIDE_WIDTH=() PICK_SIDE_ENTRIES=()
     local -a PICK_SIDE_TEXT=() PICK_SIDE_COLS=() PICK_SIDE_FIT=()
     local -a PICK_CLIP_MAP=() PICK_CLIP_KEYS=() PICK_CLIP_TEXT=() PICK_CLIP_WIDTH=()
+    local PICK_SEARCH_ENABLED=0 PICK_SEARCH_EDIT=-1 PICK_SEARCH_DIRTY=-1 PICK_SEARCH_EMPTY=-1
+    local PICK_SEARCH_NEAREST=-1 PICK_SEARCH_KEYS=off PICK_SEARCH_PENDING=0 PICK_SEARCH_BYTE= PICK_SEARCH_TAIL= PICK_SEARCH_DEST=-1
+    local PICK_SEARCH_ORDER= PICK_SEARCH_CHANGED=0 PICK_SEARCH_REPAINT=0
+    local PICK_SEARCH_PAINT_BOX=-1 PICK_SEARCH_PAINT_LINE=0 PICK_SEARCH_PAINT_COLS=0
+    local PICK_SEARCH_PAINT_ROWS=0 PICK_SEARCH_PAINT_TEXT=
+    local -a PICK_SEARCH_BOX=() PICK_SEARCH_QUERY=() PICK_SEARCH_ROWS=() PICK_SEARCH_TEXT=() PICK_SEARCH_TOTAL=()
+    local -a PICK_SEARCH_HIDDEN=() PICK_SEARCH_COUNT=() PICK_SEARCH_REACH=() PICK_SEARCH_PAGE_ITEM=()
+    local -a PICK_SEARCH_FAILED=() PICK_SEARCH_BLOCKED=()
+    local -a PICK_SEARCH_HOME=() PICK_SEARCH_HOME_ITEM=() PICK_SEARCH_HOME_OFFSET=()
     pick_prepare_keys || return 2
     pick_prepare_text
     pick_build_focus || return 2
+    if ((!PICK_ALONE)) && [[ -n ${PICK_ROOT_SEARCH-}${PICK_GROUP_SEARCH[*]-} ]]; then pick_search_prepare || return 2; fi
     ((${#PICK_FOCUS[@]})) || { pick_err "no selectable items"; return 2; }
     PICK_CURSOR=0
     if [[ $PICK_MODE == single ]]; then
@@ -55,6 +65,7 @@ pick_interact() {
     while true; do
         if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
         if ((!pending)); then
+            if ((PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
             # A refused render ends the session instead of waiting for input.
             pick_render || { rc=1; break; }
             if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
@@ -69,6 +80,11 @@ pick_interact() {
         ((got != 1)) || { rc=1; break; }
         if ((got == 2)); then pending=0; continue; fi
         pending=1
+        if ((PICK_SEARCH_EDIT >= 0)); then
+            pick_search_action
+            if ((PICK_SEARCH_EDIT < 0 && PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
+            continue
+        fi
         pick_key_action "$PICK_PRESSED"
         if ((PICK_CONFIRMING)); then
             # The review frame clamps its scroll offset after each key.
@@ -76,7 +92,18 @@ pick_interact() {
             pick_confirm_action
         else
             pick_layout_action
+            if [[ $PICK_KEY_ACTION == search ]]; then
+                pick_search_nearest
+                if ((PICK_SEARCH_NEAREST >= 0)); then pick_search_open "$PICK_SEARCH_NEAREST"; fi
+                continue
+            fi
             pick_page_action
+            if ((PICK_SEARCH_EMPTY >= 0)); then
+                case $PICK_KEY_ACTION in
+                    toggle|edit|prev_value|next_value) PICK_KEY_ACTION= ;;
+                    submit) [[ $PICK_MODE != single ]] || PICK_KEY_ACTION= ;;
+                esac
+            fi
         fi
         case $PICK_KEY_ACTION in
             up) PICK_MSG=; pick_move_up ;;
@@ -118,7 +145,7 @@ pick_interact() {
 }
 
 pick_select() {
-    local PICK_MODE=single PICK_INITIAL_INDEX=-1 index
+    local PICK_MODE=single PICK_INITIAL_INDEX=-1 PICK_LAST_VISIBLE=-1 index
     local -a PICK_ITEM_MAP=() PICK_ITEM_KEYS=()
     pick_validate_items || return 2
     if [[ ${PICK_VALUE+x} ]]; then
@@ -136,8 +163,8 @@ pick_select() {
     local rc=0
     pick_interact || rc=$?
     if ((rc == 0 || rc == 3)); then
-        index=${PICK_FOCUS[PICK_CURSOR]}
-        PICK_VALUE=${PICK_ID[index]-${PICK_LABEL[index]}}
+        index=${PICK_FOCUS[PICK_CURSOR]:-$PICK_LAST_VISIBLE}
+        if ((index >= 0)); then PICK_VALUE=${PICK_ID[index]-${PICK_LABEL[index]}}; fi
     fi
     return "$rc"
 }

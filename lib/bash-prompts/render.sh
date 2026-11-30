@@ -58,7 +58,7 @@ pick_plan_width() {
 pick_plan_height() {
     # $1 = height, $2 = outer width. Reserves bars, title, messages, hints,
     # columns and spacers before deciding if the frames fit around the list.
-    local rows=$1 cols=$2 k extra=0 capacity
+    local rows=$1 cols=$2 k extra=0 capacity room
     [[ $PICK_MODE != choices ]] || pick_value_column "$inner"
     PICK_WRAPPED=()
     msg_style=$PICK_MSG_STYLE
@@ -86,6 +86,13 @@ pick_plan_height() {
             if [[ ${layout_mode[k]} == tabs ]]; then layout_head[k]=3; extra=$((extra + 3)); fi
         elif [[ ${layout_mode[k]} == tabs ]]; then return 1; fi
     done
+    search_rows=0
+    if ((search_boxes)); then
+        room=$((avail - extra - outer))
+        if ((room >= 3 * search_boxes)); then search_rows=3
+        elif ((room >= search_boxes)); then search_rows=1; fi
+        avail=$((avail - search_rows * search_boxes))
+    fi
     if ((avail > 0)); then show_title=1; avail=$((avail - 1)); fi
     msg_rows=${#PICK_WRAPPED[@]}
     ((msg_rows <= avail)) || msg_rows=$avail
@@ -93,7 +100,7 @@ pick_plan_height() {
     hint_rows=${#PICK_HINT[@]}
     ((hint_rows <= avail)) || hint_rows=$avail
     avail=$((avail - hint_rows))
-    if [[ $PICK_MODE == choices ]] && ((PICK_HEADED && avail > 0)); then show_columns=1; avail=$((avail - 1)); fi
+    if [[ $PICK_MODE == choices ]] && ((PICK_HEADED && avail > 0 && PICK_SEARCH_EMPTY < 0)); then show_columns=1; avail=$((avail - 1)); fi
     if ((avail > 0)); then spacer=1; avail=$((avail - 1)); fi
     if ((msg_rows > 0 && avail > 0)); then msg_spacer=1; avail=$((avail - 1)); fi
 
@@ -104,6 +111,7 @@ pick_plan_height() {
         tab_spacer=1; avail=$((avail - 1))
     fi
     capacity=$((avail + 1 + show_columns + tab_spacer))
+    if [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then capacity=$((capacity + search_rows)); fi
     for ((k=depth - 1; k>=0; k--)); do
         case ${layout_mode[k]} in
             side)
@@ -114,6 +122,7 @@ pick_plan_height() {
             tabs) capacity=$((capacity + 4)) ;;
             bar) capacity=$((capacity + layout_head[k])) ;;
         esac
+        if [[ -n ${PICK_SEARCH_BOX[${PICK_PATH[k]}]-} ]]; then capacity=$((capacity + search_rows)); fi
     done
 }
 
@@ -123,6 +132,7 @@ pick_plan_frame() {
     local k seen=0 extended=0
     for ((k=0; k<depth; k++)); do
         layout_mode[k]=${PICK_LAYOUT_KIND[${PICK_PATH[k]}]}
+        if ((PICK_SEARCH_EMPTY == 0 && k == 0 && !bare)); then layout_mode[k]=bar; fi
         if [[ ${layout_mode[k]} == tabs ]]; then
             layout_light[k]=$((seen > 0))
             seen=$((seen + 1))
@@ -141,6 +151,7 @@ pick_plan_frame() {
     done
     frame_at=$show_title
     for ((k=0; k<depth; k++)); do
+        if [[ -n ${PICK_SEARCH_BOX[${PICK_PATH[k]}]-} ]]; then frame_at=$((frame_at + search_rows)); fi
         layout_top[k]=$frame_at
         frame_at=$((frame_at + layout_head[k]))
     done
@@ -152,14 +163,23 @@ pick_render() {
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     local rows cols width h d total drow title counter= pinned avail inner outer show_title show_columns
     local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 k frame_at=0 content
+    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end
     local -a layout_mode=() layout_width=() layout_head=() layout_top=() layout_room=() layout_indent=() layout_light=()
     local -a layout_cells=() layout_column=() layout_active_row=()
     pick_term_size
     rows=$PICK_TROWS
     cols=$PICK_TCOLS
+    if ((PICK_SEARCH_REPAINT)); then
+        PICK_SEARCH_REPAINT=0
+        if [[ $rows == "$PICK_PREV_ROWS" && $cols == "$PICK_PREV_COLS" ]] && pick_inline; then
+            pick_search_repaint
+            return
+        fi
+    fi
+    PICK_SEARCH_PAINT_BOX=-1
     width=$((cols - 1)) # The inline painter keeps the last column free.
     PICK_AT=$PICK_CURSOR
-    ((!PICK_LAYOUT_FOCUS)) || PICK_AT=-1
+    ((!PICK_LAYOUT_FOCUS && PICK_SEARCH_EMPTY < 0)) || PICK_AT=-1
     pick_hint "$width"
     PICK_FRAME=(); PICK_FRAME_STYLE=(); PICK_FRAME_SPANS=()
     PICK_FRAME_LEFT=(); PICK_FRAME_RIGHT=(); PICK_FRAME_WIDTH=()
@@ -169,7 +189,14 @@ pick_render() {
         return
     fi
     [[ $PICK_MODE == single ]] || ((!PICK_COUNTS_DIRTY)) || pick_count_groups
-    if pick_at_side_submit; then bare=1; depth=1; fi
+    if pick_at_side_submit; then bare=1; depth=1; page_box=$PICK_SUBMIT_GROUP; fi
+    if ((PICK_SEARCH_EMPTY == 0 && depth)); then page_box=$PICK_SUBMIT_GROUP; fi
+    if ((PICK_SEARCH_ENABLED && !bare)) && ! pick_on_submit_page; then
+        for ((k=0; k<depth; k++)); do
+            if [[ -n ${PICK_SEARCH_BOX[${PICK_PATH[k]}]-} ]]; then search_boxes=$((search_boxes + 1)); fi
+        done
+        if [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then search_boxes=$((search_boxes + 1)); fi
+    fi
     pick_plan_frame "$rows" "$width"
     total=${#PICK_DKIND[@]}
     h=$((avail + 1))
@@ -181,7 +208,7 @@ pick_render() {
     ((PICK_OFFSET < 0)) && PICK_OFFSET=0
     # Moving the offset forward can expose another ancestor header. Rebuild
     # until the focus fits; the reserved item row bounds the offset by drow.
-    while :; do
+    while ((total)); do
         pick_sticky "$((h - 1))"
         pinned=${#PICK_STICKY[@]}
         ((drow < PICK_OFFSET + h - pinned)) && break
@@ -201,8 +228,30 @@ pick_render() {
     elif ((show_title)); then pick_frame_row "$PICK_CLIPPED$counter" "$PICK_STYLE_TITLE"; fi
     frame_at=$content
     ((tab_spacer)) && pick_frame_row ''
-    ((bare)) || pick_page_frame "$h" "$drow"
-    for ((k=depth - 1; k>=0; k--)); do pick_wrap_container "$k"; done
+    if ((search_rows)) && [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then pick_search_frame "$page_box" "$inner"; fi
+    if ((PICK_SEARCH_EMPTY >= 0 && !bare)); then
+        title=${PICK_GLABEL[PICK_SEARCH_EMPTY]}
+        pick_frame_row "No matches${title:+ under $title}. Correct with Backspace or clear with Esc." "$PICK_STYLE_MUTED"
+    elif ((!bare)); then pick_page_frame "$h" "$drow"; fi
+    for ((k=depth - 1; k>=0; k--)); do
+        pick_wrap_container "$k"
+        if ((search_rows)) && [[ -n ${PICK_SEARCH_BOX[${PICK_PATH[k]}]-} ]]; then
+            content=$frame_at
+            frame_at=$((layout_top[k] - search_rows))
+            box_width=${layout_width[k]}
+            if ((!k && outer)); then box_width=$((box_width - 4)); fi
+            pick_search_frame "${PICK_PATH[k]}" "$box_width"
+            if ((!k && outer)); then
+                box_end=$frame_at
+                for ((d=box_end - search_rows; d<box_end; d++)); do
+                    PICK_FRAME_LEFT[d]="$PICK_BOX_V ${PICK_FRAME_LEFT[d]-}"
+                    PICK_FRAME_RIGHT[d]=" $PICK_BOX_V"
+                    [[ -n ${PICK_FRAME_WIDTH[d]+set} ]] || PICK_FRAME_WIDTH[d]=$box_width
+                done
+            fi
+            frame_at=$content
+        fi
+    done
     ((spacer)) && pick_frame_row ''
     for ((d=0; d<msg_rows; d++)); do
         if ((d == 0)) && [[ -n $PICK_FIELD ]]; then pick_frame_row "${PICK_WRAPPED[d]}"
@@ -305,8 +354,8 @@ pick_wrap_container() {
     local top=${layout_top[$1]} end=$frame_at at d IFS=' '
     ((layout_head[level])) || return 0
     if [[ ${layout_mode[level]} == side ]]; then pick_wrap_side "$level" "$g" "$focus"; return; fi
-    local -a entries=(${PICK_ENTRIES[g]})
-    at=${PICK_ENTRY_AT[g]}
+    local -a entries=()
+    pick_view_entries "$g"
     frame_at=$top
     if [[ ${layout_mode[level]} == bar ]]; then
         pick_bar_row "${layout_indent[level]}" "$cols" "$at" "$focus" 0 "${entries[@]}"
@@ -404,9 +453,14 @@ pick_side_list() {
     # $1 = path index, $2 = width. The column's section rows and natural
     # width are fixed; only the active entry adds borders.
     local level=$1 group=${PICK_PATH[$1]} g at cells max=$(($2 / 3)) IFS=' '
-    local -a entries=(${PICK_ENTRIES[group]}) lines
-    [[ -n ${PICK_SIDE_LINES[group]+set} ]] || pick_prepare_side "$group" "${entries[@]}"
-    g=${entries[PICK_ENTRY_AT[group]]}
+    local -a entries=() lines
+    if [[ -z ${PICK_SIDE_WIDTH[group]+set} ]]; then
+        entries=(${PICK_ENTRIES[group]})
+        pick_prepare_side "$group" 1 "${entries[@]}"
+    fi
+    pick_view_entries "$group"
+    if [[ ${PICK_SIDE_ENTRIES[group]} != "${entries[*]}" ]]; then pick_prepare_side "$group" 0 "${entries[@]}"; fi
+    g=${entries[at]}
     at=${PICK_SIDE_ROW[g]}
     cells=${PICK_SIDE_WIDTH[group]}
     layout_active_row[level]=$at
@@ -421,29 +475,30 @@ pick_side_list() {
 }
 
 pick_prepare_side() {
-    local group=$1 g head=-1 cells=0 IFS=' '
+    local group=$1 measure=$2 g head=-1 cells=0 IFS=' '
     local -a lines=()
-    shift
+    shift 2
+    PICK_SIDE_ENTRIES[group]="$*"
     for g in "$@"; do
         if ((g == PICK_SUBMIT_GROUP)); then
             lines+=(blank)
             PICK_SIDE_ROW[g]=${#lines[@]}
             lines+=("submit:$g")
-            pick_side_measure "$g" 2
+            if ((measure)); then pick_side_measure "$g" 2; fi
             continue
         fi
         if ((PICK_GPARENT[g] != head)); then
             head=${PICK_GPARENT[g]}
             ((!${#lines[@]})) || lines+=(blank)
             lines+=("header:$head")
-            pick_side_measure "$head" 2
+            if ((measure)); then pick_side_measure "$head" 2; fi
         fi
         PICK_SIDE_ROW[g]=${#lines[@]}
         lines+=("tab:$g")
-        pick_side_measure "$g" 4
+        if ((measure)); then pick_side_measure "$g" 4; fi
     done
     PICK_SIDE_LINES[group]="${lines[*]}"
-    PICK_SIDE_WIDTH[group]=$cells
+    if ((measure)); then PICK_SIDE_WIDTH[group]=$cells; fi
 }
 
 pick_side_measure() {

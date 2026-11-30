@@ -6,6 +6,9 @@ pick_hint() {
     # Verbs follow the PICK_KEY_HELP order set by pick_prepare_keys.
     local cols=$1 i seg line= verbs help move=move turn=value depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS
     if [[ -n $PICK_FIELD ]]; then PICK_HINT=('Enter save  Esc cancel'); return 0; fi
+    if ((PICK_SEARCH_EDIT >= 0)); then
+        PICK_HINT=('Enter/Down keep and go to the list  Esc clear'); return 0
+    fi
     help=("${PICK_KEY_HELP[@]}")
     if ((PICK_CONFIRMING)); then
         move=scroll
@@ -16,7 +19,8 @@ pick_hint() {
     elif [[ $PICK_MODE == dependencies ]]; then verbs=(up down prev next prev next - - toggle - all clear submit back cancel)
     elif [[ $PICK_MODE == choices ]]; then
         verbs=(up down prev next prev next prev next - - - - submit back cancel)
-        i=${PICK_FOCUS[PICK_CURSOR]}
+        i=${PICK_FOCUS[PICK_CURSOR]:--1}
+        if ((i < 0)); then i=${#PICK_LABEL[@]}; verbs[6]=-; verbs[7]=-; fi
         if pick_on_submit_page || [[ -z ${PICK_EDIT[i]-} && ${help[8]} != off ]]; then
             # Toggle and Edit do the same here.
             if [[ ${help[9]} != off ]]; then help[8]="${help[8]}/${help[9]}"; fi
@@ -25,7 +29,7 @@ pick_hint() {
         if pick_on_submit_page; then
             verbs[6]=-; verbs[7]=-; verbs[8]=choose
         else
-            if [[ -z ${PICK_DISABLED[i]:-} ]] && pick_next_allowed "$i"; then pick_format_value "$i" "$PICK_NEXT"; verbs[8]="$PICK_ARROW $PICK_TEXT"; fi
+            if ((PICK_SEARCH_EMPTY < 0)) && [[ -z ${PICK_DISABLED[i]:-} ]] && pick_next_allowed "$i"; then pick_format_value "$i" "$PICK_NEXT"; verbs[8]="$PICK_ARROW $PICK_TEXT"; fi
             if [[ -n ${PICK_EDIT[i]-} ]]; then
                 verbs[9]=edit
                 ((${#PICK_KEYS_EDIT[@]})) || verbs[8]=edit
@@ -89,6 +93,10 @@ pick_hint() {
         verbs[7]=$turn
         help[7]="${help[6]} ${help[7]}"
     fi
+    if ((PICK_SEARCH_ENABLED && !PICK_CONFIRMING)); then
+        pick_search_nearest
+        if ((PICK_SEARCH_NEAREST >= 0)); then verbs+=(search); help+=("$PICK_SEARCH_KEYS"); fi
+    fi
     PICK_HINT=()
     for ((i=0; i<${#verbs[@]}; i++)); do
         [[ ${verbs[i]} != - && ${help[i]} != off ]] || continue
@@ -119,7 +127,11 @@ pick_read_key() {
     # only elapsed time distinguishes the two on Bash 3.2, where both
     # report the same status.
     PICK_PRESSED=
-    if [[ ${1:-0} == 1 ]]; then
+    if ((${PICK_SEARCH_EDIT:--1} >= 0)); then local LC_ALL=C; fi
+    if ((${PICK_SEARCH_PENDING:-0})); then
+        PICK_PRESSED=$PICK_SEARCH_BYTE
+        PICK_SEARCH_PENDING=0
+    elif [[ ${1:-0} == 1 ]]; then
         pick_read_byte
         [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
         [[ -n $seq ]] || return 2
@@ -186,6 +198,9 @@ pick_read_key() {
             ''|$'\n'|$'\r') PICK_PRESSED=Enter ;;
             $'\t') PICK_PRESSED=Tab ;;
             $'\177'|$'\b') PICK_PRESSED=Backspace ;;
+            [$'\x80'-$'\xff'])
+                if ((${PICK_SEARCH_EDIT:--1} >= 0)); then pick_search_read_utf8; fi
+                ;;
         esac
     fi
 }

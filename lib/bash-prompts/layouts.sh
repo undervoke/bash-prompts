@@ -192,7 +192,7 @@ pick_layout_path() {
         e=$g
     done
     for ((k=${#reverse[@]} - 1; k>=0; k--)); do PICK_PATH+=("${reverse[k]}"); done
-    ((!${#PICK_PATH[@]})) || PICK_TAB=${PICK_GID[PICK_ROOT]}
+    if ((${#PICK_PATH[@]})) && [[ -z ${PICK_ENTRIES[PICK_ROOT]-} ]]; then PICK_TAB=${PICK_GID[PICK_ROOT]}; fi
 }
 
 pick_build_layout() {
@@ -235,11 +235,15 @@ pick_show_page() {
     if ((level > 1)); then from=${PICK_PATH[level - 1]}; fi
     PICK_PAGE_CURSOR[PICK_ROOT]=$PICK_CURSOR
     PICK_PAGE_OFFSET[PICK_ROOT]=$PICK_OFFSET
+    if ((${PICK_SEARCH_ENABLED:-0} && ${#PICK_FOCUS[@]})); then
+        PICK_SEARCH_PAGE_ITEM[PICK_ROOT]=${PICK_FOCUS[PICK_CURSOR]}
+        if [[ $PICK_MODE == single ]]; then PICK_LAST_VISIBLE=${PICK_FOCUS[PICK_CURSOR]}; fi
+    fi
     pick_layout_path "$1"
     if ((level > 1)) && [[ ${PICK_PATH[level - 1]-} != "$from" ]]; then
         depth=${#PICK_PATH[@]}
         ((level <= depth)) || level=$depth
-        if [[ ${PICK_LAYOUT_KIND[from]} == side && ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == side ]]; then
+        if ((depth)) && [[ ${PICK_LAYOUT_KIND[from]} == side && ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == side ]]; then
             level=$depth
         elif [[ ${PICK_LAYOUT_KIND[from]} == tabs ]]; then
             while ((level > 1)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} != tabs ]]; do level=$((level - 1)); done
@@ -249,12 +253,24 @@ pick_show_page() {
     pick_build_rows
     PICK_CURSOR=${PICK_PAGE_CURSOR[$1]:-0}
     PICK_OFFSET=${PICK_PAGE_OFFSET[$1]:-0}
+    if [[ -n ${PICK_SEARCH_PAGE_ITEM[$1]+set} ]]; then pick_search_cursor "${PICK_SEARCH_PAGE_ITEM[$1]}"; fi
+    if ((PICK_LAYOUT_FOCUS > ${#PICK_PATH[@]})); then PICK_LAYOUT_FOCUS=${#PICK_PATH[@]}; fi
 }
 
 pick_open_entry() {
     # $1 = entry group; follows its remembered choices to a page.
     local g=$1 IFS=' '
     local -a entries
+    if ((g == PICK_SUBMIT_GROUP)) && [[ ${PICK_LAYOUT_KIND[0]-} == side ]]; then
+        PICK_ENTRY_AT[0]=${PICK_ENTRY_POS[g]}
+        PICK_LAYOUT_FOCUS=1
+        return 0
+    fi
+    if [[ -n ${PICK_SEARCH_COUNT[0]+set} ]]; then
+        pick_search_destination "$g" || return 0
+        pick_show_page "$PICK_SEARCH_DEST"
+        return
+    fi
     while [[ -n ${PICK_ENTRIES[g]-} ]]; do
         entries=(${PICK_ENTRIES[g]})
         g=${entries[PICK_ENTRY_AT[g]]}
@@ -264,24 +280,40 @@ pick_open_entry() {
 
 pick_switch_page() {
     # $1 = -1 for the previous navigation unit, 1 for the next.
-    local n=${#PICK_NAV_GROUPS[@]} at=${PICK_NAV_UNIT[PICK_ROOT]}
-    pick_open_entry "${PICK_NAV_GROUPS[(at + $1 + n) % n]}"
+    local n=${#PICK_NAV_GROUPS[@]} page=${PICK_FIRST_PAGE[PICK_ROOT]:-$PICK_ROOT} at k
+    if ((PICK_SEARCH_EMPTY == 0 && PICK_SUBMIT_GROUP >= 0)) && [[ ${PICK_LAYOUT_KIND[0]-} == side ]]; then
+        if pick_at_side_submit; then PICK_ENTRY_AT[0]=0; PICK_LAYOUT_FOCUS=0
+        else pick_open_entry "$PICK_SUBMIT_GROUP"; fi
+        return 0
+    fi
+    ((n)) || return 0
+    at=${PICK_NAV_UNIT[page]:-0}
+    if [[ -z ${PICK_SEARCH_COUNT[0]+set} ]]; then
+        pick_open_entry "${PICK_NAV_GROUPS[(at + $1 + n) % n]}"
+        return
+    fi
+    for ((k=0; k<n; k++)); do
+        at=$(((at + $1 + n) % n))
+        if pick_search_nav_destination "$at"; then pick_show_page "$PICK_SEARCH_DEST"; break; fi
+    done
 }
 
 pick_move_entry() {
     # $1 = -1 for the previous entry, 1 for the next. Tabs and a root
     # column cycle; an embedded column leaves at its ends.
-    local g=${PICK_PATH[PICK_LAYOUT_FOCUS - 1]} to n IFS=' '
-    local -a entries=(${PICK_ENTRIES[g]})
+    local g=${PICK_PATH[PICK_LAYOUT_FOCUS - 1]} to n at
+    local -a entries=()
+    pick_view_entries "$g"
     n=${#entries[@]}
-    to=$((PICK_ENTRY_AT[g] + $1))
+    ((n)) || return 0
+    to=$((at + $1))
     if ((!g)) || [[ ${PICK_LAYOUT_KIND[g]} == tabs ]]; then to=$(((to + n) % n))
     elif ((to < 0)); then PICK_LAYOUT_FOCUS=$((PICK_LAYOUT_FOCUS - 1)); return 0
     elif ((to == n)); then
         if [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then pick_open_entry "${entries[0]}"; PICK_LAYOUT_FOCUS=1; fi
         return 0
     fi
-    if ((!g)) && [[ ${PICK_LAYOUT_KIND[0]} == side ]] && ((entries[to] == PICK_SUBMIT_GROUP)); then PICK_ENTRY_AT[0]=$to
+    if ((!g)) && [[ ${PICK_LAYOUT_KIND[0]} == side ]] && ((entries[to] == PICK_SUBMIT_GROUP)); then PICK_ENTRY_AT[0]=${PICK_ENTRY_POS[PICK_SUBMIT_GROUP]}
     else pick_open_entry "${entries[to]}"; fi
 }
 
@@ -293,25 +325,37 @@ pick_focus_out() {
 
 pick_focus_in() {
     # Moves from a container to its entry's container or rows.
-    if ((PICK_LAYOUT_FOCUS < ${#PICK_PATH[@]})); then PICK_LAYOUT_FOCUS=$((PICK_LAYOUT_FOCUS + 1))
+    if ((PICK_LAYOUT_FOCUS == 1 && PICK_SEARCH_EMPTY == 0 && PICK_SUBMIT_GROUP >= 0)); then
+        local at
+        local -a entries=()
+        pick_view_entries 0
+        pick_open_entry "${entries[at]}"
+        if ! pick_at_side_submit; then
+            if ((${#PICK_PATH[@]} > 1)); then PICK_LAYOUT_FOCUS=2; else PICK_LAYOUT_FOCUS=0; fi
+        fi
+    elif ((PICK_LAYOUT_FOCUS < ${#PICK_PATH[@]})); then PICK_LAYOUT_FOCUS=$((PICK_LAYOUT_FOCUS + 1))
     else PICK_LAYOUT_FOCUS=0; fi
 }
 
 pick_move_up() {
     # Up moves through the rows and out through tabs. Wrapping at the top
     # reaches the last row or the last entry of the innermost side column.
-    local depth=${#PICK_PATH[@]} g IFS=' '
+    local depth=${#PICK_PATH[@]} g at IFS=' '
     local -a entries
     if ((PICK_LAYOUT_FOCUS > 1)); then pick_focus_out
     elif ((PICK_LAYOUT_FOCUS == 1)); then
         [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]] || return 0
         g=${PICK_PATH[depth - 1]}
         if [[ ${PICK_LAYOUT_KIND[g]} == side ]]; then
-            entries=(${PICK_ENTRIES[g]})
+            pick_view_entries "$g"
             pick_open_entry "${entries[${#entries[@]} - 1]}"
             PICK_LAYOUT_FOCUS=$depth
-        else PICK_LAYOUT_FOCUS=0; PICK_CURSOR=$((${#PICK_FOCUS[@]} - 1)); fi
+        else
+            PICK_LAYOUT_FOCUS=0
+            if ((${#PICK_FOCUS[@]})); then PICK_CURSOR=$((${#PICK_FOCUS[@]} - 1)); fi
+        fi
     elif ((PICK_CURSOR > 0)); then PICK_CURSOR=$((PICK_CURSOR - 1))
+    elif ((!${#PICK_FOCUS[@]})); then pick_focus_out
     elif ((depth)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == tabs ]]; then PICK_LAYOUT_FOCUS=$depth
     elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then PICK_CURSOR=$((${#PICK_FOCUS[@]} - 1)); fi
 }
@@ -321,6 +365,7 @@ pick_move_down() {
     # returns to the outermost bar, a side page to its first row.
     local depth=${#PICK_PATH[@]}
     if ((PICK_LAYOUT_FOCUS)); then pick_focus_in
+    elif ((!${#PICK_FOCUS[@]})); then return 0
     elif ((PICK_CURSOR < ${#PICK_FOCUS[@]} - 1)); then PICK_CURSOR=$((PICK_CURSOR + 1))
     elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then
         PICK_CURSOR=0

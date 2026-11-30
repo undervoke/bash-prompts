@@ -58,16 +58,20 @@ pick_walk_group() {
         case $node in
             g*)
                 child=${node#g}
+                if [[ ${2:-0} == 1 ]] && ((!${PICK_SEARCH_COUNT[child]:-0})); then continue; fi
                 if pick_group_is_tail "${PICK_GID[child]}"; then
                     tail[${#tail[@]}]=$child
                 else
-                    pick_walk_group "$child"
+                    pick_walk_group "$child" "${2:-0}"
                 fi
                 ;;
-            i*) PICK_FOCUS[${#PICK_FOCUS[@]}]=${node#i} ;;
+            i*)
+                [[ ${2:-0} != 1 || -z ${PICK_SEARCH_HIDDEN[${node#i}]-} ]] || continue
+                PICK_FOCUS[${#PICK_FOCUS[@]}]=${node#i}
+                ;;
         esac
     done
-    for child in "${tail[@]}"; do pick_walk_group "$child"; done
+    for child in "${tail[@]}"; do pick_walk_group "$child" "${2:-0}"; done
     return 0
 }
 
@@ -188,6 +192,7 @@ pick_build_focus() {
 pick_focus_row() {
     # $1 = item index; focuses it, on its page.
     local idx=$1 k page=${PICK_ITEM_PAGE[$1]:-$PICK_ROOT}
+    [[ -z ${PICK_SEARCH_HIDDEN[idx]-} ]] || return 0
     PICK_LAYOUT_FOCUS=0
     ((page == PICK_ROOT)) || pick_show_page "$page"
     for ((k=0; k<${#PICK_FOCUS[@]}; k++)); do
@@ -220,9 +225,26 @@ pick_build_rows() {
     local i j g k s common context level count apart=0
     local -a path=() previous=() reverse=()
     PICK_FOCUS=(); PICK_FOCUS_ROW=(); PICK_DKIND=(); PICK_DREF=(); PICK_DGROUP=()
-    if pick_on_submit_page; then PICK_FOCUS=("${#PICK_LABEL[@]}" "$((${#PICK_LABEL[@]} + 1))")
-    else pick_walk_group "$PICK_ROOT"; fi
-    [[ $PICK_MODE != choices ]] || pick_measure_values
+    PICK_SEARCH_EMPTY=-1
+    if pick_on_submit_page; then
+        PICK_FOCUS=("${#PICK_LABEL[@]}" "$((${#PICK_LABEL[@]} + 1))")
+        [[ $PICK_MODE != choices ]] || pick_measure_values
+    else
+        if [[ -n ${PICK_SEARCH_COUNT[0]+set} ]] && ((!${PICK_SEARCH_COUNT[PICK_ROOT]:-0})); then
+            PICK_SEARCH_EMPTY=$PICK_ROOT
+            # Keep the root navigation visible; the empty view is its own page.
+            if ((!PICK_ROOT && PICK_SUBMIT_GROUP >= 0)); then PICK_PATH=(0); fi
+            return 0
+        fi
+        if [[ $PICK_MODE == choices && ${1-} != keep-width ]]; then
+            pick_walk_group "$PICK_ROOT"
+            pick_measure_values
+        fi
+        if [[ -n ${PICK_SEARCH_COUNT[0]+set} ]]; then
+            PICK_FOCUS=()
+            pick_walk_group "$PICK_ROOT" 1
+        elif [[ $PICK_MODE != choices || ${1-} == keep-width ]]; then pick_walk_group "$PICK_ROOT"; fi
+    fi
     pick_apart_level "$PICK_ROOT"
 
     # A separator precedes its item and any newly entered headers. Its

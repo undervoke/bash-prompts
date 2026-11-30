@@ -403,6 +403,41 @@ short, side columns fall back to bars from the inside out, then the tab
 frames fall back together. Each bar-mode ancestor below the nearest frame
 adds two cells of indentation to the next bar.
 
+### Search within a group
+
+Set `PICK_ROOT_SEARCH` to a nonempty placeholder to search the whole prompt,
+or set `PICK_GROUP_SEARCH[k]` for the tab, left tab, or page at
+`PICK_GROUP_ID[k]`. For example:
+
+```bash
+PICK_TABS=1
+pick_group keys 'Keybindings' '' tabs
+PICK_GROUP_SEARCH[${#PICK_GROUP_ID[@]} - 1]='Search keybindings…'
+pick_group editor 'Editor' keys
+PICK_LABEL=('Close tab')
+PICK_GROUP=(editor)
+PICK_FILTER_TEXT=('cmd+w ⌘W')
+```
+
+`/` opens the nearest search box on the current path. Set `PICK_KEYS_SEARCH`
+to change this binding. Type to narrow the list, use Backspace to delete one
+character, and press Enter or Down to keep the filter and return to the list.
+To clear a kept filter, reopen its box and press Esc. Esc in the list still
+uses the usual navigation.
+
+Each whitespace-separated term must occur somewhere in the row's label,
+note, optional `PICK_FILTER_TEXT[i]`, or group labels below the search box.
+ASCII letters match irrespective of case. Each box remembers its own query
+while the prompt is open. Nested boxes apply all queries on a row's path.
+
+Filtering hides nonmatching rows and the tabs and headings that have no
+visible rows. A box with no matches remains reachable if the enclosing
+queries would let any of its rows through. Clearing a query returns to the
+page and cursor you started from when they are still visible. Other parts
+of the prompt and the Submit entry stay available. Hidden rows keep their
+values and still participate in dependencies, key clash checks, review,
+and submission.
+
 ## Value rows
 
 `pick_choices` gives each row a list of values and no checkbox: the row always
