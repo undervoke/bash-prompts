@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## Unreleased
+
+- Value rows gain `PICK_LABEL_STYLE[i]=muted`, which paints the label dim like a note.
+- `PICK_FOCUSABLE[i]=0` keeps a row visible while focus navigation skips it. Such a row cannot be edited directly. A page of only such rows behaves as empty.
+
 ## 0.18.0 - 2026-11-30
 
 - Backspace goes out one level wherever Esc does in nested tabs and columns, and returns from the submit review to the rows. On the outermost tabs it does nothing, and search boxes and value fields keep it for deletion. `PICK_KEYS_LEAVE` holds its bindings; remove Backspace from it before assigning Backspace to another action.

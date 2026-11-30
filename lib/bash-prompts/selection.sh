@@ -94,6 +94,9 @@ pick_close_indexed() {
                 pick_find_id_into "$dep" j
                 [[ $j -ge 0 ]] || continue
                 [[ ${PICK_VALID[j]:-1} != 0 ]] || continue
+                # Passive rows keep their initial state: never auto-check
+                # them here. Verification below still requires them.
+                if [[ ${PICK_STATE[j]:-0} != 1 ]] && ! pick_focusable "$j"; then continue; fi
                 if [[ ${expand[j]} != 1 ]]; then expand[j]=1; changed=1; fi
                 if [[ ${PICK_STATE[j]:-0} != 1 ]]; then
                     PICK_STATE[j]=1
@@ -115,6 +118,13 @@ pick_close_indexed() {
             pick_find_id_into "$dep" j
             [[ $j -ge 0 ]] || continue
             if [[ ${PICK_VALID[j]:-1} == 0 ]]; then
+                pick_err "'${PICK_LABEL[i]}' requires '$dep', which is not available"
+                pick_restore_snap
+                return 1
+            fi
+            # A passive prerequisite still blocks: selecting its dependent
+            # while it is off fails instead of bypassing it.
+            if ! pick_focusable "$j" && [[ ${PICK_STATE[j]:-0} != 1 ]]; then
                 pick_err "'${PICK_LABEL[i]}' requires '$dep', which is not available"
                 pick_restore_snap
                 return 1
@@ -195,12 +205,14 @@ pick_action() {
     case $action in
         toggle)
             idx=${PICK_FOCUS[PICK_CURSOR]}
+            if ! pick_focusable "$idx"; then return 0; fi
             if [[ -n ${PICK_DISABLED[idx]:-} ]]; then pick_message "$PICK_STYLE_ERROR" "${PICK_DISABLED[idx]}"; return 0; fi
             PICK_STATE[idx]=$((1 - ${PICK_STATE[idx]:-0}))
             PICK_COUNTS_DIRTY=1
             ;;
         all|clear)
             for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
+                pick_focusable "$i" || continue
                 [[ -z ${PICK_DISABLED[i]:-} ]] || continue
                 state=0
                 if [[ $action == all && ${PICK_VALID[i]:-1} != 0 ]]; then state=1; fi
@@ -215,6 +227,7 @@ pick_action() {
 pick_toggle() {
     local idx depnames
     idx=${PICK_FOCUS[PICK_CURSOR]}
+    if ! pick_focusable "$idx"; then return 0; fi
     if [[ -n ${PICK_DISABLED[idx]:-} ]]; then pick_message "$PICK_STYLE_ERROR" "${PICK_DISABLED[idx]}"; return 0; fi
     depnames=$(pick_locked_by "$idx")
     if [[ ${PICK_STATE[idx]:-0} == 1 ]]; then
@@ -280,6 +293,11 @@ pick_deselect() {
             pick_message "$PICK_STYLE_ERROR" "${PICK_LABEL[i]}: ${PICK_DISABLED[i]}"
             return 0
         fi
+        if ! pick_focusable "$i" && [[ ${PICK_STATE[i]:-0} != ${PICK_SNAP_STATE[i]:-0} ]]; then
+            pick_restore_snap
+            pick_message "$PICK_STYLE_ERROR" "${PICK_LABEL[i]} cannot change."
+            return 0
+        fi
     done
     PICK_MSG=
     PICK_COUNTS_DIRTY=1
@@ -300,6 +318,7 @@ pick_check_all() {
         save_auto[i]=${PICK_AUTO[i]:-0}
     done
     for ((i=0; i<n; i++)); do
+        pick_focusable "$i" || continue
         [[ ${PICK_VALID[i]:-1} != 0 && -z ${PICK_DISABLED[i]:-} ]] || continue
         PICK_DIRECT[i]=1
         PICK_STATE[i]=1
@@ -336,6 +355,7 @@ pick_clear_directs() {
         save_auto[i]=${PICK_AUTO[i]:-0}
     done
     for ((i=0; i<n; i++)); do
+        pick_focusable "$i" || continue
         [[ -z ${PICK_DISABLED[i]:-} ]] || continue
         PICK_DIRECT[i]=0
     done

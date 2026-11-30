@@ -29,7 +29,7 @@ pick_hint() {
         if pick_on_submit_page; then
             verbs[6]=-; verbs[7]=-; verbs[8]=choose
         else
-            if ((PICK_SEARCH_EMPTY < 0)) && [[ -z ${PICK_DISABLED[i]:-} ]] && pick_next_allowed "$i"; then pick_format_value "$i" "$PICK_NEXT"; verbs[8]="$PICK_ARROW $PICK_TEXT"; fi
+            if ((PICK_SEARCH_EMPTY < 0)) && pick_focusable "$i" && [[ -z ${PICK_DISABLED[i]:-} ]] && pick_next_allowed "$i"; then pick_format_value "$i" "$PICK_NEXT"; verbs[8]="$PICK_ARROW $PICK_TEXT"; fi
             if [[ -n ${PICK_EDIT[i]-} ]]; then
                 verbs[9]=edit
                 ((${#PICK_KEYS_EDIT[@]})) || verbs[8]=edit

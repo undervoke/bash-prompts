@@ -113,6 +113,57 @@ pick_find_label() {
     printf '%s' "-1"
 }
 
+pick_focusable() {
+    # $1 = item index; 0 when the row takes the focus. Unset means 1.
+    # A non-numeric index never takes it, so a stale cursor cannot land.
+    [[ -n ${1-} && $1 != *[!0-9]* && ${PICK_FOCUSABLE[$1]:-1} != 0 ]]
+}
+
+pick_has_focusable() {
+    # 0 when at least one row in PICK_FOCUS takes the focus.
+    local k
+    for ((k=0; k<${#PICK_FOCUS[@]}; k++)); do
+        pick_focusable "${PICK_FOCUS[k]}" && return 0
+    done
+    return 1
+}
+
+pick_edge_focusable() {
+    # $1 = 1 for the first focusable row, -1 for the last. Sets
+    # PICK_CURSOR; returns 1 when no row takes the focus.
+    local dir=$1 n=${#PICK_FOCUS[@]} at
+    ((n)) || return 1
+    if ((dir > 0)); then at=0; else at=$((n - 1)); fi
+    while ((at >= 0 && at < n)); do
+        if pick_focusable "${PICK_FOCUS[at]}"; then PICK_CURSOR=$at; return 0; fi
+        at=$((at + dir))
+    done
+    return 1
+}
+
+pick_focus_dir() {
+    # $1 = -1 up, 1 down; moves PICK_CURSOR to the nearest focusable row
+    # strictly in that direction, without wrapping. Returns 1 when there
+    # is none.
+    local dir=$1 at=$PICK_CURSOR n=${#PICK_FOCUS[@]}
+    while true; do
+        at=$((at + dir))
+        ((at >= 0 && at < n)) || return 1
+        pick_focusable "${PICK_FOCUS[at]}" || continue
+        PICK_CURSOR=$at
+        return 0
+    done
+}
+
+pick_normalize_cursor() {
+    # Keeps the cursor where it is when that row takes the focus, else
+    # moves it to the first focusable row. A page of only unfocusable
+    # rows keeps the cursor off the focus, like an empty page.
+    if ((${#PICK_FOCUS[@]})) && ! pick_focusable "${PICK_FOCUS[PICK_CURSOR]:-}"; then
+        pick_edge_focusable 1 || PICK_CURSOR=0
+    fi
+}
+
 pick_selected_indices() {
     local i
     PICK_SELECTED_INDICES=()

@@ -209,17 +209,20 @@ pick_search_refresh() {
         PICK_OFFSET=$offset
     elif [[ -n ${PICK_SEARCH_QUERY[box]} ]]; then
         PICK_CURSOR=0; PICK_OFFSET=0
+        pick_normalize_cursor
     fi
     PICK_LAYOUT_FOCUS=0
 }
 
 pick_search_cursor() {
-    # Locate a row in the filtered view by identity, or use the first one.
+    # Locate a focusable row in the filtered view by identity, or use the
+    # first focusable one.
     local k
     PICK_CURSOR=0
     for ((k=0; k<${#PICK_FOCUS[@]}; k++)); do
         [[ ${PICK_FOCUS[k]} != "$1" ]] || { PICK_CURSOR=$k; break; }
     done
+    pick_normalize_cursor
 }
 
 pick_search_nearest() {
@@ -272,9 +275,16 @@ pick_search_open_group() {
 
 pick_search_move_up() {
     # Side columns handle Up at their first visible entry in pick_move_entry.
+    # Up from the first focusable row opens the nearest box, even when
+    # passive rows sit before it.
+    local k
     if ((PICK_LAYOUT_FOCUS)); then pick_search_open_nearest "${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}"
-    elif ((!PICK_CURSOR)); then pick_search_open_nearest
-    else return 1; fi
+    else
+        for ((k=0; k<PICK_CURSOR; k++)); do
+            pick_focusable "${PICK_FOCUS[k]}" && return 1
+        done
+        pick_search_open_nearest
+    fi
 }
 
 pick_search_focus_container() {
@@ -297,6 +307,7 @@ pick_search_leave() {
                 if pick_search_focus_container "$PICK_SEARCH_RETURN_GROUP" || pick_search_focus_container "$box"; then return 0; fi
             fi
             PICK_CURSOR=0; PICK_OFFSET=0
+            pick_normalize_cursor
             ;;
         Up)
             if ((PICK_SEARCH_RETURN_GROUP >= 0)) && pick_search_focus_container "${PICK_ENTRY_OF[box]:--1}"; then return 0; fi

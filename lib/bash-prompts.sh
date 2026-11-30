@@ -28,6 +28,10 @@
 #     An empty label draws a line. Excluded anchors hide their separators.
 #   PICK_VALID[i]   1 includes a row, 0 excludes it; unset means 1.
 #   PICK_DISABLED[i] optional reason a visible checkbox cannot change.
+#   PICK_FOCUSABLE[i] 0 keeps the row visible while focus navigation skips
+#     it; unset means 1. The picker keeps its value in place. A page of
+#     only such rows behaves as empty. PICK_FORMAT still runs, so such a
+#     row may mirror other rows without reporting a change.
 #   PICK_STATE[i]   0/1 selected state: input/output for pick_multiselect.
 #   PICK_VALUE      single selection input/output ID; unset starts at first row.
 #   PICK_PROMPT     one line shown above the list; unset uses a generic title.
@@ -58,9 +62,9 @@
 #   PICK_FORMAT[i]  function that shows the value: sets PICK_TEXT from the value
 #     in $1 and the row index in $2. Every change shows all values again, so
 #     it may show what other rows hold.
-#   PICK_LABEL_STYLE[i] strong, warning, or error: the label in bold, or in
-#     the warning or error color, also on a read-only row; bold too while
-#     the row has the focus.
+#   PICK_LABEL_STYLE[i] strong, warning, error, or muted: the label in
+#     bold, in the warning or error color, or dim like a note; also on a
+#     read-only row; bold too while the row has the focus.
 #   PICK_ON_CHANGE  function run with the row index after a row takes a value,
 #     and once without one before the first draw, with PICK_RESULT settled.
 #     It may set PICK_CHOICE of any row, which an edit row keeps as if it had
@@ -148,7 +152,7 @@
 # Empty arrays disable an action. A key may belong to only one action.
 # Leave goes out one level in a layout or returns from submit review.
 # Esc still goes out one level in a layout before its binding is considered.
-# Prev/next group focus the first included item of the adjacent group at
+# Prev/next group focus the first focusable item of the adjacent group at
 # PICK_GROUP_JUMP_DEPTH; an item above that depth moves to the nearest group
 # in that direction. Ctrl-C remains a terminal signal. The map is read on
 # each interactive call.
@@ -211,6 +215,7 @@ PICK_SEPARATOR_LABEL=()
 PICK_DEPS=()
 PICK_VALID=()
 PICK_DISABLED=()
+PICK_FOCUSABLE=()
 PICK_DIRECT=()
 PICK_STATE=()
 unset PICK_VALUE

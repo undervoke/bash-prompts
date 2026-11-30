@@ -41,6 +41,7 @@ pick_interact() {
             if [[ ${PICK_FOCUS[i]} == "$PICK_INITIAL_INDEX" ]]; then PICK_CURSOR=$i; break; fi
         done
     fi
+    pick_normalize_cursor
     PICK_OFFSET=0
     PICK_MSG=
     PICK_FIELD=
@@ -130,7 +131,9 @@ pick_interact() {
             back) rc=3; break ;;
             submit)
                 if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
-                if [[ $PICK_MODE == dependencies && ${PICK_ALLOW_EMPTY:-0} == 0 && $(pick_sel_count) == 0 ]]; then pick_message "$PICK_STYLE_ERROR" "Check at least one item to submit."
+                if [[ $PICK_MODE == single ]] && ((${#PICK_FOCUS[@]})) && ! pick_focusable "${PICK_FOCUS[PICK_CURSOR]}"; then
+                    : # no focusable row: empty-page behavior, no message
+                elif [[ $PICK_MODE == dependencies && ${PICK_ALLOW_EMPTY:-0} == 0 && $(pick_sel_count) == 0 ]]; then pick_message "$PICK_STYLE_ERROR" "Check at least one item to submit."
                 elif [[ $PICK_MODE == choices ]] && pick_refuse_choices; then :
                 elif [[ $PICK_MODE == choices && -n ${PICK_CONFIRM_PROMPT-} ]]; then pick_confirm_open; pending=0
                 else rc=0; break; fi
@@ -167,7 +170,7 @@ pick_select() {
     pick_interact || rc=$?
     if ((rc == 0 || rc == 3)); then
         index=${PICK_FOCUS[PICK_CURSOR]:-$PICK_LAST_VISIBLE}
-        if ((index >= 0)); then PICK_VALUE=${PICK_ID[index]-${PICK_LABEL[index]}}; fi
+        if ((index >= 0)) && pick_focusable "$index"; then PICK_VALUE=${PICK_ID[index]-${PICK_LABEL[index]}}; fi
     fi
     return "$rc"
 }

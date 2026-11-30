@@ -190,9 +190,11 @@ pick_build_focus() {
 }
 
 pick_focus_row() {
-    # $1 = item index; focuses it, on its page.
+    # $1 = item index; focuses it, on its page. Search-hidden and
+    # unfocusable rows never take the focus.
     local idx=$1 k page=${PICK_ITEM_PAGE[$1]:-$PICK_ROOT}
     [[ -z ${PICK_SEARCH_HIDDEN[idx]-} ]] || return 0
+    pick_focusable "$idx" || return 0
     PICK_LAYOUT_FOCUS=0
     ((page == PICK_ROOT)) || pick_show_page "$page"
     for ((k=0; k<${#PICK_FOCUS[@]}; k++)); do
@@ -340,10 +342,10 @@ pick_ref_group() {
 
 pick_jump_group() {
     # $1 = -1 for the previous group, 1 for the next. Focuses the first
-    # included item of the adjacent group at PICK_JUMP_DEPTH. Items above
+    # focusable item of the adjacent group at PICK_JUMP_DEPTH. Items above
     # that depth use their display position to pick the nearest group in
     # the requested direction. No destination leaves the focus in place.
-    local dir=$1 i ref cur=-1 last=-2
+    local dir=$1 i ref cur=-1 last=-2 end k
     local -a refs=() starts=()
     for ((i=0; i<${#PICK_FOCUS[@]}; i++)); do
         pick_ref_group "${PICK_FOCUS[i]}" "$PICK_JUMP_DEPTH"
@@ -359,14 +361,22 @@ pick_jump_group() {
     if ((dir > 0)); then
         for ((i=cur + 1; i<${#refs[@]}; i++)); do
             ((refs[i] >= 0)) || continue
-            PICK_CURSOR=${starts[i]}
-            return 0
+            ((i + 1 < ${#starts[@]})) && end=${starts[i + 1]} || end=${#PICK_FOCUS[@]}
+            for ((k=starts[i]; k<end; k++)); do
+                pick_focusable "${PICK_FOCUS[k]}" || continue
+                PICK_CURSOR=$k
+                return 0
+            done
         done
     else
         for ((i=cur - 1; i>=0; i--)); do
             ((refs[i] >= 0)) || continue
-            PICK_CURSOR=${starts[i]}
-            return 0
+            ((i + 1 < ${#starts[@]})) && end=${starts[i + 1]} || end=${#PICK_FOCUS[@]}
+            for ((k=starts[i]; k<end; k++)); do
+                pick_focusable "${PICK_FOCUS[k]}" || continue
+                PICK_CURSOR=$k
+                return 0
+            done
         done
     fi
     return 0

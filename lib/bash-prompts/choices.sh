@@ -84,7 +84,7 @@ pick_settle() {
         current=${PICK_CURRENT[i]}
         off=${PICK_OFF[i]-}
         parked=${PICK_WHILE_OFF[i]-}
-        if [[ -z ${PICK_DISABLED[i]:-} ]]; then
+        if [[ -z ${PICK_DISABLED[i]:-} ]] && pick_focusable "$i"; then
             for j in ${PICK_DEP_ROWS[i]}; do
                 [[ ${PICK_ON[j]} == 0 ]] || continue
                 PICK_MISSING[i]="${PICK_MISSING[i]} $j"
@@ -92,7 +92,8 @@ pick_settle() {
             done
         fi
         # A picked PICK_WHILE_OFF value ends when the prerequisites are on.
-        if [[ -n $parked && -z ${PICK_DISABLED[i]:-} && $value == "$parked" ]] && ! pick_while_off "$i"; then
+        if [[ -n $parked && -z ${PICK_DISABLED[i]:-} && $value == "$parked" ]] &&
+            pick_focusable "$i" && ! pick_while_off "$i"; then
             pick_split_csv "${PICK_VALUES[i]}"
             value=${PICK_SPLIT[0]}
         fi
@@ -224,6 +225,7 @@ pick_next_value() {
     # $1 = -1 to go backwards.
     local idx=${PICK_FOCUS[PICK_CURSOR]}
     PICK_MSG=
+    if ! pick_focusable "$idx"; then return 0; fi
     if [[ -n ${PICK_DISABLED[idx]:-} ]]; then pick_message "$PICK_STYLE_ERROR" "${PICK_DISABLED[idx]}"; return 0; fi
     if ! pick_next_allowed "$idx" "${1-}"; then
         pick_missing_names "$idx"
@@ -237,6 +239,7 @@ pick_edit_value() {
     # $1 = row; runs its edit function, which reads and sets PICK_VALUE.
     local idx=$1 PICK_VALUE
     PICK_MSG=
+    if ! pick_focusable "$idx"; then return 0; fi
     if [[ -n ${PICK_DISABLED[idx]:-} ]]; then pick_message "$PICK_STYLE_ERROR" "${PICK_DISABLED[idx]}"; return 0; fi
     if [[ -n ${PICK_MISSING[idx]} ]]; then
         pick_missing_names "$idx"
@@ -478,6 +481,7 @@ pick_value_line() {
         strong) tone=FOCUS ;;
         warning) tone=WARNING ;;
         error) tone=ERROR ;;
+        muted) tone=MUTED ;;
     esac
     # A focused label keeps the focus bold under its tone.
     [[ -z $tone || $base != FOCUS ]] || tone=FOCUS+$tone

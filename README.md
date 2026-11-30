@@ -54,8 +54,9 @@ fi
 
 Move with Up/Down or k/j and press Enter to submit the highlighted row.
 `PICK_VALUE` supplies the initial focus and receives the submitted ID.
-Use `unset PICK_VALUE` to start at the first included row. A supplied initial
-ID must exist and be included. Cancel leaves `PICK_VALUE` unchanged.
+Use `unset PICK_VALUE` to start at the first focusable row. A supplied initial
+ID must exist and be included. An unfocusable initial row gives focus to the
+first focusable row on its page, if there is one. Cancel leaves `PICK_VALUE` unchanged.
 Checkbox state and dependency inputs do not affect single selection.
 
 ## Multi-select
@@ -89,6 +90,7 @@ Parallel, dense, zero-based arrays describe each row; `PICK_VALUE` is a scalar:
 | `PICK_GROUP_TAIL` | Group IDs rendered after their siblings, including at the root. |
 | `PICK_VALID` | `0` excludes a row; `1` or unset includes it. |
 | `PICK_DISABLED` | Optional reason a visible checkbox or value is read-only; its initial state is retained. Applies to multi/dependency selection and value rows. |
+| `PICK_FOCUSABLE` | `0` keeps the row visible while focus navigation skips it; unset means `1`. The picker keeps its value in place. A page of only such rows behaves as empty. |
 | `PICK_STATE` | Selected flags (`0`/`1`) for multi-selection, input and output. |
 | `PICK_VALUE` | Initial and submitted ID for single selection. |
 | `PICK_PROMPT` | One line shown above the list. Unset shows a generic title. |
@@ -535,7 +537,7 @@ mixes with other rows and shares their tabs, prerequisites, and result.
 | `PICK_EDIT` | Function Edit runs for the row, as `function <row index>` in the calling shell. It finds the row's value in `PICK_VALUE`, sets `PICK_VALUE`, and returns `0` to change the row; another status leaves it. It must not print, read standard input, or start another prompt, because the prompt still owns the terminal. |
 | `PICK_VALUES` | For an edit row, the fixed values offered beside an edited one; may be empty. |
 | `PICK_FORMAT` | Function that shows the row's value, as `function <value> <row index>`; it sets `PICK_TEXT`. Every change shows all values again, so it may show what other rows hold. |
-| `PICK_LABEL_STYLE` | `strong`, `warning`, or `error`: the label in bold, or in the warning or error color, also on a read-only row; bold too while the row has the focus. |
+| `PICK_LABEL_STYLE` | `strong`, `warning`, `error`, or `muted`: the label in bold, in the warning or error color, or dim like a note; also on a read-only row; bold too while the row has the focus. |
 | `PICK_ON_CHANGE` | Function run as `function <row index>` after a row takes a value by Toggle, Prev/next value, or Edit, and once as `function` before the first draw, with `PICK_RESULT` settled. It may set `PICK_CHOICE` of any row and `PICK_LABEL_STYLE`; the rows then settle again and every row shows again. A choice it sets on an edit row is kept among that row's values as if entered; on another row it must be one of its `PICK_VALUES`. Its own changes do not run it again, and the message names the rows they change. Like `PICK_EDIT`, it must not print, read standard input, or start another prompt. |
 | `PICK_CELLS` | Tab-separated text for the columns between the label and the value. |
 | `PICK_COLUMNS` | Headers of the label, each cell, and the value, in order. Omitted ones are blank. |

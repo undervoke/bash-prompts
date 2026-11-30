@@ -180,6 +180,7 @@ pick_render() {
     width=$((cols - 1)) # The inline painter keeps the last column free.
     PICK_AT=$PICK_CURSOR
     ((!PICK_LAYOUT_FOCUS && PICK_SEARCH_EMPTY < 0 && PICK_SEARCH_EDIT < 0)) || PICK_AT=-1
+    if ((PICK_AT >= 0)) && ! pick_focusable "${PICK_FOCUS[PICK_AT]:-}"; then PICK_AT=-1; fi
     pick_hint "$width"
     PICK_FRAME=(); PICK_FRAME_STYLE=(); PICK_FRAME_SPANS=()
     PICK_FRAME_LEFT=(); PICK_FRAME_RIGHT=(); PICK_FRAME_WIDTH=()

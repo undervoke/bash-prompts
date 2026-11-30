@@ -253,6 +253,7 @@ pick_show_page() {
     pick_build_rows
     PICK_CURSOR=${PICK_PAGE_CURSOR[$1]:-0}
     PICK_OFFSET=${PICK_PAGE_OFFSET[$1]:-0}
+    pick_normalize_cursor
     if [[ -n ${PICK_SEARCH_PAGE_ITEM[$1]+set} ]]; then pick_search_cursor "${PICK_SEARCH_PAGE_ITEM[$1]}"; fi
     if ((PICK_LAYOUT_FOCUS > ${#PICK_PATH[@]})); then PICK_LAYOUT_FOCUS=${#PICK_PATH[@]}; fi
 }
@@ -355,12 +356,12 @@ pick_move_up() {
             PICK_LAYOUT_FOCUS=$depth
         else
             PICK_LAYOUT_FOCUS=0
-            if ((${#PICK_FOCUS[@]})); then PICK_CURSOR=$((${#PICK_FOCUS[@]} - 1)); fi
+            pick_edge_focusable -1 || PICK_CURSOR=0
         fi
-    elif ((PICK_CURSOR > 0)); then PICK_CURSOR=$((PICK_CURSOR - 1))
-    elif ((!${#PICK_FOCUS[@]})); then pick_focus_out
+    elif pick_focus_dir -1; then :
+    elif ((!${#PICK_FOCUS[@]})) || ! pick_has_focusable; then pick_focus_out
     elif ((depth)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == tabs ]]; then PICK_LAYOUT_FOCUS=$depth
-    elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then PICK_CURSOR=$((${#PICK_FOCUS[@]} - 1)); fi
+    elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then pick_edge_focusable -1; fi
 }
 
 pick_move_down() {
@@ -374,11 +375,11 @@ pick_move_down() {
             if ((child != PICK_PATH[PICK_LAYOUT_FOCUS - 1])) && pick_search_open_group "$child"; then return 0; fi
         fi
         pick_focus_in
-    elif ((!${#PICK_FOCUS[@]})); then
+    elif pick_focus_dir 1; then :
+    elif ((!${#PICK_FOCUS[@]})) || ! pick_has_focusable; then
         if ((PICK_SEARCH_ENABLED)); then pick_search_open_nearest || :; fi
-    elif ((PICK_CURSOR < ${#PICK_FOCUS[@]} - 1)); then PICK_CURSOR=$((PICK_CURSOR + 1))
     elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then
-        PICK_CURSOR=0
+        pick_edge_focusable 1
         if ((depth)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == tabs ]]; then
             if ((PICK_SEARCH_ENABLED)) && pick_search_open_group 0; then return 0; fi
             PICK_LAYOUT_FOCUS=1
