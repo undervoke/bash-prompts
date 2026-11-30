@@ -257,6 +257,21 @@ pick_search_open() {
     fi
 }
 
+pick_search_open_at() {
+    # Up from the rows follows the shortcut's scope; Down enters a specific
+    # group when that group's box sits before the next navigation stop.
+    local box=${1:--1}
+    if (($#)); then
+        [[ -n ${PICK_SEARCH_BOX[box]-} ]] || return 0
+        if pick_on_submit_page || pick_at_side_submit; then return 0; fi
+    else
+        pick_search_nearest
+        box=$PICK_SEARCH_NEAREST
+        ((box >= 0)) || return 0
+    fi
+    pick_search_open "$box"
+}
+
 pick_search_tail() {
     # Show the end of an overlong query, starting on a UTF-8 boundary.
     local LC_ALL=C text=$1 max=$2 end start w=0
@@ -390,7 +405,7 @@ pick_search_action() {
     local LC_ALL=C box=$PICK_SEARCH_EDIT query=${PICK_SEARCH_QUERY[PICK_SEARCH_EDIT]-} before
     before=$query
     case $PICK_PRESSED in
-        Enter|Down) PICK_SEARCH_EDIT=-1 ;;
+        Enter|Up|Down) PICK_SEARCH_EDIT=-1 ;;
         Esc) query=; PICK_SEARCH_EDIT=-1 ;;
         Backspace)
             while [[ $query == *[$'\x80'-$'\xbf'] ]]; do query=${query%?}; done

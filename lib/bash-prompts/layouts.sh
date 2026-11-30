@@ -364,12 +364,21 @@ pick_move_down() {
     # Down enters a tab or moves through the rows; a wrapped tab page
     # returns to the outermost bar, a side page to its first row.
     local depth=${#PICK_PATH[@]}
-    if ((PICK_LAYOUT_FOCUS)); then pick_focus_in
-    elif ((!${#PICK_FOCUS[@]})); then return 0
+    if ((PICK_LAYOUT_FOCUS)); then
+        pick_focus_in
+        if ((PICK_SEARCH_ENABLED)); then
+            if ((PICK_LAYOUT_FOCUS)); then pick_search_open_at "${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}"
+            else pick_search_open_at "$PICK_ROOT"; fi
+        fi
+    elif ((!${#PICK_FOCUS[@]})); then
+        if ((PICK_SEARCH_ENABLED)); then pick_search_open_at; fi
     elif ((PICK_CURSOR < ${#PICK_FOCUS[@]} - 1)); then PICK_CURSOR=$((PICK_CURSOR + 1))
     elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then
         PICK_CURSOR=0
-        if ((depth)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == tabs ]]; then PICK_LAYOUT_FOCUS=1; fi
+        if ((depth)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == tabs ]]; then
+            PICK_LAYOUT_FOCUS=1
+            if ((PICK_SEARCH_ENABLED)); then pick_search_open_at 0; fi
+        elif ((PICK_SEARCH_ENABLED)); then pick_search_open_at; fi
     fi
 }
 

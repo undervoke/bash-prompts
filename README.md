@@ -420,10 +420,13 @@ PICK_FILTER_TEXT=('cmd+w ⌘W')
 ```
 
 `/` opens the nearest search box on the current path. Set `PICK_KEYS_SEARCH`
-to change this binding. Type to narrow the list, use Backspace to delete one
-character, and press Enter or Down to keep the filter and return to the list.
-To clear a kept filter, reopen its box and press Esc. Esc in the list still
-uses the usual navigation.
+to change this shortcut. Up from the first visible row also opens its
+nearest box, and Down from a tab bar opens the selected entry's box if it
+has one. Type to narrow the list and use Backspace to delete one character.
+Enter keeps the filter at the current row, Down keeps it and goes to the
+first row, and Up keeps it and moves as Up normally would from that first
+row. To clear a kept filter, reopen its box and press Esc. Esc in the list
+still uses the usual navigation.
 
 Each whitespace-separated term must occur somewhere in the row's label,
 note, optional `PICK_FILTER_TEXT[i]`, or group labels below the search box,

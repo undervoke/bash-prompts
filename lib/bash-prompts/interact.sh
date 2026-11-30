@@ -82,7 +82,13 @@ pick_interact() {
         pending=1
         if ((PICK_SEARCH_EDIT >= 0)); then
             pick_search_action
-            if ((PICK_SEARCH_EDIT < 0 && PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
+            if ((PICK_SEARCH_EDIT < 0)); then
+                if ((PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
+                case $PICK_PRESSED in
+                    Down) PICK_CURSOR=0; PICK_OFFSET=0 ;;
+                    Up) PICK_CURSOR=0; pick_move_up ;;
+                esac
+            fi
             continue
         fi
         pick_key_action "$PICK_PRESSED"
@@ -93,8 +99,7 @@ pick_interact() {
         else
             pick_layout_action
             if [[ $PICK_KEY_ACTION == search ]]; then
-                pick_search_nearest
-                if ((PICK_SEARCH_NEAREST >= 0)); then pick_search_open "$PICK_SEARCH_NEAREST"; fi
+                pick_search_open_at
                 continue
             fi
             pick_page_action
@@ -106,7 +111,11 @@ pick_interact() {
             fi
         fi
         case $PICK_KEY_ACTION in
-            up) PICK_MSG=; pick_move_up ;;
+            up)
+                PICK_MSG=
+                if ((PICK_SEARCH_ENABLED && !PICK_LAYOUT_FOCUS && !PICK_CURSOR)); then pick_search_open_at; fi
+                if ((PICK_SEARCH_EDIT < 0)); then pick_move_up; fi
+                ;;
             down) PICK_MSG=; pick_move_down ;;
             leave) PICK_MSG=; pick_focus_out ;;
             open) PICK_MSG=; pick_focus_in ;;

@@ -213,9 +213,8 @@ pick_clip() {
 
 pick_clip_utf8() {
     # Each painted element must stay one physical row, because inline
-    # repainting moves up by element count. Characters from U+2000 up
-    # usually count as two cells; arrows, technical symbols and box
-    # drawing have narrower exceptions.
+    # repainting moves up by element count. Treat ambiguous punctuation,
+    # arrows and frame glyphs as narrow, as on terminals in narrow mode.
     local LC_ALL=C text=$1 max=$2
     local n=${#text} i=0 w=0 b c len cw
     while ((i < n)); do
@@ -237,11 +236,14 @@ pick_clip_utf8() {
                 c=${text:i+1:1}
                 [[ $c < $'\x84' || $c > $'\x87' ]] && cw=1
             elif [[ $b == $'\xe2' ]]; then
-                # U+2180-U+21FF and U+2300-U+23BF, without the wide watch,
-                # hourglass, and angle brackets, and U+2500-U+257F.
                 case ${text:i+1:2} in
+                    # General Punctuation: invisible separators and controls.
+                    $'\x80'[$'\x8b'-$'\x8f'$'\xa8'-$'\xae']|$'\x81'[$'\xa0'-$'\xa4'$'\xa6'-$'\xaf']) cw=0 ;;
+                    $'\x80'?|$'\x81'[$'\x80'-$'\xaf']) cw=1 ;;
+                    # Watch, hourglass and angle brackets are wide.
                     $'\x8c'[$'\x9a\x9b\xa9\xaa']) ;;
                     $'\x86'?|$'\x87'?|$'\x8c'?|$'\x8e'?|$'\x94'?|$'\x95'?) cw=1 ;;
+                    $'\x96'[$'\x80'-$'\x9f']) cw=1 ;; # Block Elements.
                 esac
             fi
         else len=4; cw=2; fi
@@ -303,9 +305,6 @@ pick_frame_line() {
     pick_clip "${PICK_FRAME[$1]}" "$width"
     pick_paint_line "$1"
     [[ -n ${PICK_FRAME_WIDTH[$1]-} ]] || return 0
-    # The ellipsis, measured as two cells for clipping, takes one like the
-    # walls.
-    pick_clip "${PICK_CLIPPED//…/.}" "$width"
     printf -v pad '%*s' "$((width - PICK_WIDTH))" ''
     PICK_LINE=${PICK_FRAME_LEFT[$1]-}$PICK_LINE$pad${PICK_FRAME_RIGHT[$1]-}
 }

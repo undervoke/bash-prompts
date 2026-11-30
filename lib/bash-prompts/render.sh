@@ -179,7 +179,7 @@ pick_render() {
     PICK_SEARCH_PAINT_BOX=-1
     width=$((cols - 1)) # The inline painter keeps the last column free.
     PICK_AT=$PICK_CURSOR
-    ((!PICK_LAYOUT_FOCUS && PICK_SEARCH_EMPTY < 0)) || PICK_AT=-1
+    ((!PICK_LAYOUT_FOCUS && PICK_SEARCH_EMPTY < 0 && PICK_SEARCH_EDIT < 0)) || PICK_AT=-1
     pick_hint "$width"
     PICK_FRAME=(); PICK_FRAME_STYLE=(); PICK_FRAME_SPANS=()
     PICK_FRAME_LEFT=(); PICK_FRAME_RIGHT=(); PICK_FRAME_WIDTH=()
@@ -350,7 +350,7 @@ pick_group_title() {
 pick_wrap_container() {
     # $1 = path index. Fills the reserved prefix and surrounds the built
     # block through frame_at, leaving that cursor after the new block.
-    local level=$1 g=${PICK_PATH[$1]} cols=${layout_width[$1]} focus=$((PICK_LAYOUT_FOCUS == $1 + 1))
+    local level=$1 g=${PICK_PATH[$1]} cols=${layout_width[$1]} focus=$((PICK_LAYOUT_FOCUS == $1 + 1 && PICK_SEARCH_EDIT < 0))
     local top=${layout_top[$1]} end=$frame_at at d IFS=' '
     ((layout_head[level])) || return 0
     if [[ ${layout_mode[level]} == side ]]; then pick_wrap_side "$level" "$g" "$focus"; return; fi
@@ -440,12 +440,9 @@ pick_paint_role() {
 pick_side_cap() {
     # $1 = title, $2 = width, $3 = role of the title; sets PICK_TEXT to a top
     # border that wide with the title at its left.
-    local title
     pick_clip "$1" "$(($2 - 6))"
-    title=$PICK_CLIPPED
-    pick_clip "${title//…/.}" 9999
     pick_box_rule "$(($2 - 5 - PICK_WIDTH))"
-    pick_paint_role "$3" "$title"
+    pick_paint_role "$3" "$PICK_CLIPPED"
     PICK_TEXT="$PICK_BOX_TL$PICK_BOX_H $PICK_TEXT $PICK_RULE$PICK_BOX_TR"
 }
 
