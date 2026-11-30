@@ -15,6 +15,7 @@ PICK_SUBMIT_TAB=submit
 PICK_CONFIRM_PROMPT='Apply these key changes?'
 PICK_TAB=find
 PICK_COLUMNS=('' 'Default key' 'Keybinding')
+PICK_COLUMN_ALIGN=(left center center)
 PICK_KEYS_TOGGLE=(Space)
 PICK_KEYS_EDIT=(Enter)
 PICK_KEYS_SUBMIT=()

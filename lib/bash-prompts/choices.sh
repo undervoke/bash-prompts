@@ -354,6 +354,7 @@ pick_measure_values() {
             if [[ ${PICK_EDIT[i]} != pick_keybinding ]]; then pick_row_values "$i"
             elif ((PICK_VALUE_CELLS < 11)); then PICK_VALUE_CELLS=11; fi
         fi
+        if pick_value_aligned; then PICK_SPLIT+=("${PICK_RESULT[i]}"); fi
         for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
             PICK_TEXT=${PICK_SPLIT[k]}
             [[ -z ${PICK_FORMAT[i]-} ]] || pick_format_value "$i" "$PICK_TEXT"
@@ -386,11 +387,17 @@ pick_page_columns() {
     PICK_HEADS=("${PICK_SPLIT_CELLS[@]}")
 }
 
+pick_value_aligned() {
+    case ${PICK_COLUMN_ALIGN[PICK_CELL_COUNT + 1]-} in center|right) return 0 ;; esac
+    return 1
+}
+
 pick_value_column() {
     # $1 = width; sets PICK_VALUE_COLUMN and PICK_CELL_COLUMNS. Long labels
     # are shortened so the cells and the widest value fit, but never below a
     # third of the width; then cells give way, from the last one.
     local cols=$1 k width rest=$((PICK_VALUE_CELLS + 2)) over
+    PICK_VALUE_WIDTH=$PICK_VALUE_CELLS
     PICK_CELL_COLUMNS=()
     for k in "${!PICK_CELL_CELLS[@]}"; do
         PICK_CELL_COLUMNS[k]=${PICK_CELL_CELLS[k]}
@@ -417,12 +424,17 @@ pick_value_column() {
         PICK_VALUE_COLUMN=$((PICK_VALUE_COLUMN - over))
         ((PICK_VALUE_COLUMN <= PICK_LABEL_CELLS)) || PICK_VALUE_COLUMN=$PICK_LABEL_CELLS
     fi
+    if ((over > 0)); then
+        PICK_VALUE_WIDTH=$((PICK_VALUE_CELLS - over))
+        ((PICK_VALUE_WIDTH > 0)) || PICK_VALUE_WIDTH=0
+    fi
 }
 
 pick_fit() {
     # $1 = text, $2 = cells; sets PICK_FITTED to the text, shortened if it is
-    # too wide, with two spaces after the column.
-    local text=$1 cells pad
+    # too wide, aligned by $3, with two spaces after the column. START and
+    # END mark the fitted text within it for styling.
+    local text=$1 cells pad before=0 free lead=
     pick_clip "$text" "$2"
     cells=$PICK_WIDTH
     if [[ $PICK_CLIPPED != "$text" ]]; then
@@ -430,8 +442,15 @@ pick_fit() {
         text=$PICK_CLIPPED$PICK_ELLIPSIS
         cells=$((PICK_WIDTH + ${#PICK_ELLIPSIS}))
     fi
-    printf -v pad '%*s' "$(($2 - cells + 2))" ''
-    PICK_FITTED=$text$pad
+    free=$(($2 - cells))
+    if ((free > 0)); then
+        case ${3-} in center) before=$((free / 2)) ;; right) before=$free ;; esac
+    fi
+    printf -v lead '%*s' "$before" ''
+    printf -v pad '%*s' "$((free - before + 2))" ''
+    PICK_FITTED_START=$before
+    PICK_FITTED_END=$((before + ${#text}))
+    PICK_FITTED=$lead$text$pad
 }
 
 pick_fit_cells() {
@@ -441,7 +460,7 @@ pick_fit_cells() {
     PICK_FITTED_CELLS=
     for k in "${!PICK_CELL_COLUMNS[@]}"; do
         ((PICK_CELL_COLUMNS[k])) || continue
-        pick_fit "${PICK_SPLIT_CELLS[k]-}" "${PICK_CELL_COLUMNS[k]}"
+        pick_fit "${PICK_SPLIT_CELLS[k]-}" "${PICK_CELL_COLUMNS[k]}" "${PICK_COLUMN_ALIGN[k + 1]-}"
         PICK_FITTED_CELLS+=$PICK_FITTED
     done
 }
@@ -452,7 +471,12 @@ pick_column_line() {
     PICK_ROW="  $PICK_FITTED"
     PICK_SPLIT_CELLS=("${PICK_HEADS[@]:1:PICK_CELL_COUNT}")
     pick_fit_cells
-    PICK_ROW+=$PICK_FITTED_CELLS${PICK_HEADS[PICK_CELL_COUNT + 1]-}
+    PICK_ROW+=$PICK_FITTED_CELLS
+    if ! pick_value_aligned; then PICK_ROW+=${PICK_HEADS[PICK_CELL_COUNT + 1]-}
+    elif ((PICK_VALUE_WIDTH)); then
+        pick_fit "${PICK_HEADS[PICK_CELL_COUNT + 1]-}" "$PICK_VALUE_WIDTH" "${PICK_COLUMN_ALIGN[PICK_CELL_COUNT + 1]}"
+        PICK_ROW+=${PICK_FITTED%  }
+    fi
 }
 
 pick_value_line() {
@@ -504,6 +528,14 @@ pick_value_line() {
         pick_split_cells "${PICK_CELLS[idx]-}"
         pick_fit_cells
         PICK_ROW+=$PICK_FITTED_CELLS
+    fi
+    if pick_value_aligned && ((PICK_VALUE_WIDTH)); then
+        pick_fit "${PICK_SHOWN[idx]}" "$PICK_VALUE_WIDTH" "${PICK_COLUMN_ALIGN[PICK_CELL_COUNT + 1]}"
+        PICK_ROW_SPANS="$spans$((${#PICK_ROW} + PICK_FITTED_START)) $role $((${#PICK_ROW} + PICK_FITTED_END)) MUTED"
+        PICK_ROW+=${PICK_FITTED%  }
+        PICK_ROW+="${notes:+  $notes}"
+        PICK_NOTES=$notes
+        return 0
     fi
     PICK_ROW_SPANS="$spans${#PICK_ROW} $role"
     PICK_ROW=$PICK_ROW${PICK_SHOWN[idx]}

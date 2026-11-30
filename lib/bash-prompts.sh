@@ -86,6 +86,8 @@
 #   PICK_REVIEW_NOTE[i] review text below a row; includes it even if unchanged.
 #   PICK_CELLS[i]   tab-separated columns between the label and the value.
 #   PICK_COLUMNS    headers of the label, the cells, and the value.
+#   PICK_COLUMN_ALIGN[i] left (default), center, or right at the same
+#     positions as the headers, including group headers. Labels stay left.
 #   PICK_GROUP_COLUMNS[k] tab-separated headers in place of PICK_COLUMNS on the
 #     pages inside the group PICK_GROUP_ID[k]; the nearest such group applies.
 # Keys (pick_keybinding, and rows edited by it) additionally use:
@@ -237,6 +239,7 @@ PICK_EDIT=()
 PICK_FORMAT=()
 PICK_LABEL_STYLE=()
 PICK_COLUMNS=()
+PICK_COLUMN_ALIGN=()
 PICK_GROUP_COLUMNS=()
 PICK_HEADS=()
 PICK_CELLS=()

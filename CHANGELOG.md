@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## Unreleased
+
+- `PICK_COLUMN_ALIGN` centers or right-aligns cell and value columns and their headers.
+
 ## 0.20.0 - 2026-12-01
 
 - Submit tabs with `PICK_CONFIRM_PROMPT` show the scrollable diff in place and submit directly. Pickers without a submit tab still open the separate confirmation. `PICK_REVIEW_START` and `PICK_REVIEW_FINISH` let a submit tab review changes in the background.
