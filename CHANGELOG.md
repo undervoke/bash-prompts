@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.18.0 - 2026-11-30
+
+- Backspace goes out one level wherever Esc does in nested tabs and columns, and returns from the submit review to the rows. On the outermost tabs it does nothing, and search boxes and value fields keep it for deletion. `PICK_KEYS_LEAVE` holds its bindings; remove Backspace from it before assigning Backspace to another action.
+
 ## 0.17.1 - 2026-11-30
 
 - Keep search boxes and surrounding frames aligned by measuring ellipses and block characters as one terminal cell.
