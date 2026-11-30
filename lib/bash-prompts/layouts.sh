@@ -307,6 +307,9 @@ pick_move_entry() {
     n=${#entries[@]}
     ((n)) || return 0
     to=$((at + $1))
+    if ((to < 0 && PICK_SEARCH_ENABLED)) && [[ ${PICK_LAYOUT_KIND[g]} == side ]]; then
+        if pick_search_open_nearest "$g"; then return 0; fi
+    fi
     if ((!g)) || [[ ${PICK_LAYOUT_KIND[g]} == tabs ]]; then to=$(((to + n) % n))
     elif ((to < 0)); then PICK_LAYOUT_FOCUS=$((PICK_LAYOUT_FOCUS - 1)); return 0
     elif ((to == n)); then
@@ -363,22 +366,23 @@ pick_move_up() {
 pick_move_down() {
     # Down enters a tab or moves through the rows; a wrapped tab page
     # returns to the outermost bar, a side page to its first row.
-    local depth=${#PICK_PATH[@]}
+    local depth=${#PICK_PATH[@]} child
     if ((PICK_LAYOUT_FOCUS)); then
-        pick_focus_in
         if ((PICK_SEARCH_ENABLED)); then
-            if ((PICK_LAYOUT_FOCUS)); then pick_search_open_at "${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}"
-            else pick_search_open_at "$PICK_ROOT"; fi
+            child=${PICK_PATH[PICK_LAYOUT_FOCUS]:-$PICK_ROOT}
+            # At zero root matches the remaining bar leads to Submit.
+            if ((child != PICK_PATH[PICK_LAYOUT_FOCUS - 1])) && pick_search_open_group "$child"; then return 0; fi
         fi
+        pick_focus_in
     elif ((!${#PICK_FOCUS[@]})); then
-        if ((PICK_SEARCH_ENABLED)); then pick_search_open_at; fi
+        if ((PICK_SEARCH_ENABLED)); then pick_search_open_nearest || :; fi
     elif ((PICK_CURSOR < ${#PICK_FOCUS[@]} - 1)); then PICK_CURSOR=$((PICK_CURSOR + 1))
     elif [[ ${PICK_WRAP_NAVIGATION:-1} != 0 ]]; then
         PICK_CURSOR=0
         if ((depth)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == tabs ]]; then
+            if ((PICK_SEARCH_ENABLED)) && pick_search_open_group 0; then return 0; fi
             PICK_LAYOUT_FOCUS=1
-            if ((PICK_SEARCH_ENABLED)); then pick_search_open_at 0; fi
-        elif ((PICK_SEARCH_ENABLED)); then pick_search_open_at; fi
+        elif ((PICK_SEARCH_ENABLED)); then pick_search_open_nearest || :; fi
     fi
 }
 

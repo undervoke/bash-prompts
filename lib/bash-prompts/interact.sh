@@ -17,11 +17,11 @@ pick_run() {
 }
 
 pick_interact() {
-    local rc=1 i got pending=0 PICK_COUNTS_DIRTY=1 PICK_CLIP_CACHE=1
+    local rc=1 i got box pending=0 PICK_COUNTS_DIRTY=1 PICK_CLIP_CACHE=1
     local -a PICK_SIDE_LINES=() PICK_SIDE_ROW=() PICK_SIDE_WIDTH=() PICK_SIDE_ENTRIES=()
     local -a PICK_SIDE_TEXT=() PICK_SIDE_COLS=() PICK_SIDE_FIT=()
     local -a PICK_CLIP_MAP=() PICK_CLIP_KEYS=() PICK_CLIP_TEXT=() PICK_CLIP_WIDTH=()
-    local PICK_SEARCH_ENABLED=0 PICK_SEARCH_EDIT=-1 PICK_SEARCH_DIRTY=-1 PICK_SEARCH_EMPTY=-1
+    local PICK_SEARCH_ENABLED=0 PICK_SEARCH_EDIT=-1 PICK_SEARCH_RETURN_GROUP=-1 PICK_SEARCH_DIRTY=-1 PICK_SEARCH_EMPTY=-1
     local PICK_SEARCH_NEAREST=-1 PICK_SEARCH_KEYS=off PICK_SEARCH_PENDING=0 PICK_SEARCH_BYTE= PICK_SEARCH_TAIL= PICK_SEARCH_DEST=-1
     local PICK_SEARCH_ORDER= PICK_SEARCH_CHANGED=0 PICK_SEARCH_REPAINT=0
     local PICK_SEARCH_PAINT_BOX=-1 PICK_SEARCH_PAINT_LINE=0 PICK_SEARCH_PAINT_COLS=0
@@ -81,14 +81,9 @@ pick_interact() {
         if ((got == 2)); then pending=0; continue; fi
         pending=1
         if ((PICK_SEARCH_EDIT >= 0)); then
+            box=$PICK_SEARCH_EDIT
             pick_search_action
-            if ((PICK_SEARCH_EDIT < 0)); then
-                if ((PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
-                case $PICK_PRESSED in
-                    Down) PICK_CURSOR=0; PICK_OFFSET=0 ;;
-                    Up) PICK_CURSOR=0; pick_move_up ;;
-                esac
-            fi
+            if ((PICK_SEARCH_EDIT < 0)); then pick_search_leave "$box"; fi
             continue
         fi
         pick_key_action "$PICK_PRESSED"
@@ -99,7 +94,7 @@ pick_interact() {
         else
             pick_layout_action
             if [[ $PICK_KEY_ACTION == search ]]; then
-                pick_search_open_at
+                pick_search_open_nearest || :
                 continue
             fi
             pick_page_action
@@ -113,8 +108,7 @@ pick_interact() {
         case $PICK_KEY_ACTION in
             up)
                 PICK_MSG=
-                if ((PICK_SEARCH_ENABLED && !PICK_LAYOUT_FOCUS && !PICK_CURSOR)); then pick_search_open_at; fi
-                if ((PICK_SEARCH_EDIT < 0)); then pick_move_up; fi
+                if ((!PICK_SEARCH_ENABLED)) || ! pick_search_move_up; then pick_move_up; fi
                 ;;
             down) PICK_MSG=; pick_move_down ;;
             leave) PICK_MSG=; pick_focus_out ;;

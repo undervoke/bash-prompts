@@ -239,6 +239,7 @@ pick_search_open() {
     local IFS=' '
     local -a rows=()
     PICK_SEARCH_EDIT=$box
+    PICK_SEARCH_RETURN_GROUP=${2:--1}
     PICK_MSG=
     if [[ -z ${PICK_SEARCH_ROWS[box]+set} ]]; then
         PICK_SEARCH_ROWS[box]=
@@ -257,19 +258,51 @@ pick_search_open() {
     fi
 }
 
-pick_search_open_at() {
-    # Up from the rows follows the shortcut's scope; Down enters a specific
-    # group when that group's box sits before the next navigation stop.
-    local box=${1:--1}
-    if (($#)); then
-        [[ -n ${PICK_SEARCH_BOX[box]-} ]] || return 0
-        if pick_on_submit_page || pick_at_side_submit; then return 0; fi
-    else
-        pick_search_nearest
-        box=$PICK_SEARCH_NEAREST
-        ((box >= 0)) || return 0
-    fi
-    pick_search_open "$box"
+pick_search_open_nearest() {
+    pick_search_nearest
+    ((PICK_SEARCH_NEAREST >= 0)) || return 1
+    pick_search_open "$PICK_SEARCH_NEAREST" "${1:--1}"
+}
+
+pick_search_open_group() {
+    [[ -n ${PICK_SEARCH_BOX[$1]-} ]] || return 1
+    if pick_on_submit_page || pick_at_side_submit; then return 1; fi
+    pick_search_open "$1" "$1"
+}
+
+pick_search_move_up() {
+    # Side columns handle Up at their first visible entry in pick_move_entry.
+    if ((PICK_LAYOUT_FOCUS)); then pick_search_open_nearest "${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}"
+    elif ((!PICK_CURSOR)); then pick_search_open_nearest
+    else return 1; fi
+}
+
+pick_search_focus_container() {
+    local k
+    for ((k=0; k<${#PICK_PATH[@]}; k++)); do
+        if ((PICK_PATH[k] == $1)); then PICK_LAYOUT_FOCUS=$((k + 1)); return 0; fi
+    done
+    return 1
+}
+
+pick_search_leave() {
+    local box=$1
+    if ((PICK_SEARCH_DIRTY >= 0)); then pick_search_refresh; fi
+    PICK_LAYOUT_FOCUS=0
+    case $PICK_PRESSED in
+        Down)
+            # Filtering may have pruned the origin. Fall back to the box's
+            # own container, or its rows if it has no visible entries.
+            if ((PICK_SEARCH_RETURN_GROUP >= 0 && PICK_ROOT != box)); then
+                if pick_search_focus_container "$PICK_SEARCH_RETURN_GROUP" || pick_search_focus_container "$box"; then return 0; fi
+            fi
+            PICK_CURSOR=0; PICK_OFFSET=0
+            ;;
+        Up)
+            if ((PICK_SEARCH_RETURN_GROUP >= 0)) && pick_search_focus_container "${PICK_ENTRY_OF[box]:--1}"; then return 0; fi
+            PICK_CURSOR=0; pick_move_up
+            ;;
+    esac
 }
 
 pick_search_tail() {
@@ -418,6 +451,5 @@ pick_search_action() {
         PICK_SEARCH_QUERY[box]=$query
         PICK_SEARCH_DIRTY=$box
     fi
-    if ((PICK_SEARCH_EDIT < 0)); then PICK_LAYOUT_FOCUS=0; fi
     return 0
 }

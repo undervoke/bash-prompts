@@ -7,7 +7,7 @@ pick_hint() {
     local cols=$1 i seg line= verbs help move=move turn=value depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS
     if [[ -n $PICK_FIELD ]]; then PICK_HINT=('Enter save  Esc cancel'); return 0; fi
     if ((PICK_SEARCH_EDIT >= 0)); then
-        PICK_HINT=('Up back  Enter keep  Down first row  Esc clear'); return 0
+        PICK_HINT=('Up back  Enter list  Down continue  Esc clear'); return 0
     fi
     help=("${PICK_KEY_HELP[@]}")
     if ((PICK_CONFIRMING)); then
