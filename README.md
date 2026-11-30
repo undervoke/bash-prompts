@@ -393,9 +393,10 @@ In a tab bar, Left/Right switches entries, Down/Toggle/Edit goes in one level,
 and Up goes out. In a column, Up/Down moves across sections, Right/Toggle/Edit
 goes in, and Up from the first entry goes out if there is a parent. From the
 rows, Up at the first item reaches an innermost tab bar, while Left reaches
-an innermost side column. Esc goes out one level or follows its binding at
-the top. `[` and `]` step through the root entries in order, expanding tabs
-at any depth. Each side container below the root is one step and reopens at
+an innermost side column. Esc and Backspace go out one level. At the top,
+Esc follows its binding and Backspace does nothing by default. `[` and `]`
+step through the root entries in order, expanding tabs at any depth. Each
+side container below the root is one step and reopens at
 its remembered entry.
 
 The first tab frame on a path is heavy; deeper ones are light. When space is
@@ -716,6 +717,7 @@ PICK_KEYS_CLEAR=(n)
 PICK_KEYS_SUBMIT=(Enter)
 PICK_KEYS_CANCEL=(q Q Esc)
 PICK_KEYS_BACK=()
+PICK_KEYS_LEAVE=(Backspace)
 ```
 
 Assign an array after sourcing to replace that action's bindings. Multiple
@@ -744,8 +746,11 @@ aliases, and defaults to `1`: Down from the last row wraps to the first, and
 Up from the first wraps to the last, by way of the tabs where there are any. Set it
 to `0` to retain bounded movement.
 Back is unbound by default; bind it to let a caller step backwards through
-its own sequence of prompts. Unknown tokens or conflicting actions fail before opening the UI:
-`pick_run` returns `1` and the others return `2`.
+its own sequence of prompts. Leave adds aliases for going up one level in a
+layout or returning from submit review to the rows. Esc goes up one level in
+a layout regardless of its other binding. To assign Backspace to another
+action, first remove it from Leave. Unknown tokens or conflicting actions
+fail before opening the UI: `pick_run` returns `1` and the others return `2`.
 
 The hint below the list shows the active bindings, and a message appears above it until the next action; both wrap to the terminal width. The actions have these semantics:
 

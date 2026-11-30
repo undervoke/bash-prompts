@@ -13,7 +13,7 @@ pick_hint() {
     if ((PICK_CONFIRMING)); then
         move=scroll
         turn=choose
-        verbs=(up down - - - - prev next select - - - - back back)
+        verbs=(up down - - - - prev next select - - - - back back back)
         help[8]=Enter/Space
     elif [[ $PICK_MODE == single ]]; then verbs=(up down prev next prev next - - - - - - select back cancel)
     elif [[ $PICK_MODE == dependencies ]]; then verbs=(up down prev next prev next - - toggle - all clear submit back cancel)
@@ -45,11 +45,12 @@ pick_hint() {
             seg=${seg%/}
             help[i]=${seg:-off}
         done
-        verbs[${#verbs[@]}]=tabs
-        help[${#help[@]}]=Esc
+        verbs[15]=tabs
+        if [[ ${help[15]} == off ]]; then help[15]=Esc
+        else help[15]="Esc/${help[15]}"; fi
         # Prev value leaves for the column of left tabs too.
         if ((!level)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == side && ${help[6]} != off ]]; then
-            help[${#help[@]} - 1]="${help[6]}/Esc"
+            help[15]="${help[6]}/${help[15]}"
             verbs[6]=-
             [[ ${verbs[7]} == - ]] || verbs[7]=$turn
         fi
@@ -271,6 +272,7 @@ pick_prepare_keys() {
     if [[ $PICK_MODE == dependencies && ${PICK_ALLOW_BACK:-0} == 0 ]]; then pick_bind_keys back
     else pick_bind_keys back "${PICK_KEYS_BACK[@]}" || return 1; fi
     pick_bind_keys cancel "${PICK_KEYS_CANCEL[@]}" || return 1
+    pick_bind_keys leave "${PICK_KEYS_LEAVE[@]}" || return 1
 }
 
 pick_key_action() {

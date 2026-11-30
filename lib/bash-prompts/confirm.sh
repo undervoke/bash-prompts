@@ -30,7 +30,7 @@ pick_confirm_action() {
             if ((PICK_CONFIRM_AT == 0)); then PICK_KEY_ACTION=confirmed
             else PICK_CONFIRMING=0; fi
             ;;
-        back|cancel) PICK_CONFIRMING=0 ;;
+        back|cancel|leave) PICK_CONFIRMING=0 ;;
     esac
 }
 

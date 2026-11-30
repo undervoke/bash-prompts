@@ -140,12 +140,14 @@
 #   PICK_KEYS_TOGGLE=(Space)     PICK_KEYS_EDIT=()
 #   PICK_KEYS_ALL=(a)            PICK_KEYS_CLEAR=(n)
 #   PICK_KEYS_SUBMIT=(Enter)     PICK_KEYS_CANCEL=(q Q Esc)
-#   PICK_KEYS_BACK=()
+#   PICK_KEYS_BACK=()            PICK_KEYS_LEAVE=(Backspace)
 #   PICK_KEYS_SEARCH=('/')      active only with a search box on the path
 # Elements are a single printable ASCII character or one of:
 #   Up Down Left Right Space Enter Esc Tab Shift+Tab Backspace Cmd+Enter
 #   Option+Enter. A terminal sends Cmd+Enter only when it is set to.
 # Empty arrays disable an action. A key may belong to only one action.
+# Leave goes out one level in a layout or returns from submit review.
+# Esc still goes out one level in a layout before its binding is considered.
 # Prev/next group focus the first included item of the adjacent group at
 # PICK_GROUP_JUMP_DEPTH; an item above that depth moves to the nearest group
 # in that direction. Ctrl-C remains a terminal signal. The map is read on
@@ -411,6 +413,7 @@ PICK_KEYS_CLEAR=(n)
 PICK_KEYS_SUBMIT=(Enter)
 PICK_KEYS_CANCEL=(q Q Esc)
 PICK_KEYS_BACK=()
+PICK_KEYS_LEAVE=(Backspace)
 PICK_KEYS_SEARCH=('/')
 PICK_BOUND_KEYS=()
 PICK_BOUND_ACTIONS=()

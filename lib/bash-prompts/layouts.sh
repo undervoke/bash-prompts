@@ -390,6 +390,10 @@ pick_layout_action() {
     # Interprets the bound action at the current level. Esc always leaves
     # a level except at the top, where the caller's binding applies.
     local depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS
+    if [[ $PICK_KEY_ACTION == leave ]]; then
+        if ((!depth || level == 1)); then PICK_KEY_ACTION=; fi
+        return 0
+    fi
     ((depth)) || return 0
     if [[ $PICK_PRESSED == Esc ]] && ((level != 1)); then PICK_KEY_ACTION=leave; return 0; fi
     if ((!level)); then
