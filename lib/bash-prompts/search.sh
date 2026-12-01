@@ -408,13 +408,11 @@ pick_search_frame_line() {
 pick_search_repaint() {
     # Only the field changed. Start and finish on the frame's last line,
     # as with a full paint, so erase, resize, and signal handling still agree.
-    local d=$PICK_SEARCH_PAINT_LINE r out=$'\r' down=
+    local d=$PICK_SEARCH_PAINT_LINE
     pick_search_line "$PICK_SEARCH_PAINT_BOX" "$PICK_SEARCH_PAINT_COLS" "$PICK_SEARCH_PAINT_ROWS"
     PICK_FRAME_LEFT[d]=${PICK_FRAME_LEFT[d]%"$PICK_SEARCH_PAINT_TEXT"}$PICK_TEXT
     PICK_SEARCH_PAINT_TEXT=$PICK_TEXT
-    for ((r=d + 1; r<PICK_PREV_COUNT; r++)); do out+=$PICK_UP; down+=$'\n'; done
-    [[ -z $PICK_GOT_SIGNAL ]] || return 1
-    printf '%s' "$out${PICK_FRAME_LEFT[d]}${PICK_FRAME_RIGHT[d]-}$PICK_EL$down"
+    pick_repaint_line "$d" "${PICK_FRAME_LEFT[d]}${PICK_FRAME_RIGHT[d]-}"
 }
 
 pick_search_read_utf8() {

@@ -158,6 +158,7 @@ pick_prepare_text() {
     # Drawn by the library itself, in ASCII outside UTF-8 locales.
     PICK_ELLIPSIS='..'
     PICK_ARROW='->'
+    PICK_SPINNER_FRAMES=('|' / - '\')
     PICK_BOX_H=-; PICK_BOX_V='|'
     PICK_BOX_TL=+; PICK_BOX_TR=+; PICK_BOX_BL=+; PICK_BOX_BR=+
     PICK_HEAVY_H='='; PICK_HEAVY_V='|'
@@ -165,6 +166,7 @@ pick_prepare_text() {
     case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in
         *UTF-8*|*utf-8*|*UTF8*|*utf8*)
             PICK_ELLIPSIS='…'; PICK_ARROW='→'
+            PICK_SPINNER_FRAMES=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
             PICK_BOX_H='─'; PICK_BOX_V='│'
             PICK_BOX_TL='╭'; PICK_BOX_TR='╮'; PICK_BOX_BL='╰'; PICK_BOX_BR='╯'
             PICK_HEAVY_H='━'; PICK_HEAVY_V='┃'
@@ -324,6 +326,14 @@ pick_frame_line() {
     [[ -n ${PICK_FRAME_WIDTH[$1]-} ]] || return 0
     printf -v pad '%*s' "$((width - PICK_WIDTH))" ''
     PICK_LINE=${PICK_FRAME_LEFT[$1]-}$PICK_LINE$pad${PICK_FRAME_RIGHT[$1]-}
+}
+
+pick_repaint_line() {
+    # Keep the cursor on the last frame line for erase, resize and cleanup.
+    local r out=$'\r' down=
+    for ((r=$1 + 1; r<PICK_PREV_COUNT; r++)); do out+=$PICK_UP; down+=$'\n'; done
+    [[ -z $PICK_GOT_SIGNAL ]] || return 1
+    printf '%s' "$out$2$PICK_EL$down"
 }
 
 pick_emit_frame() {

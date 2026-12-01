@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## Unreleased
+
+- The in-place review shows a spinner while it runs.
+- Submit is dimmed while its in-place review is not ready.
+
 ## 0.21.0 - 2026-12-01
 
 - `PICK_COLUMN_ALIGN` centers or right-aligns cell and value columns and their headers.

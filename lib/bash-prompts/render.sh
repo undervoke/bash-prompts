@@ -186,6 +186,7 @@ pick_render() {
         fi
     fi
     PICK_SEARCH_PAINT_BOX=-1
+    PICK_REVIEW_LINE=-1
     width=$((cols - 1)) # The inline painter keeps the last column free.
     PICK_AT=$PICK_CURSOR
     ((!PICK_LAYOUT_FOCUS && !PICK_REVIEW_FOCUS && PICK_SEARCH_EMPTY < 0 && PICK_SEARCH_EDIT < 0)) || PICK_AT=-1
@@ -561,6 +562,9 @@ pick_side_cell() {
     # Without reverse video the focus shows as a mark.
     [[ $role != TAB || -n $PICK_STYLE_TAB ]] || { lead=${lead%?}; seg="> $label "; }
     pick_paint_role "$role" "$seg"
+    if [[ $kind == submit && -n $PICK_STYLE_MUTED ]] && pick_submit_waits; then
+        PICK_TEXT=$PICK_STYLE_MUTED$PICK_TEXT$PICK_STYLE_RESET
+    fi
     PICK_TEXT=$lead$PICK_TEXT${PICK_FITTED:${#label}+1}$wall' '
 }
 
@@ -732,6 +736,7 @@ pick_submit_line() {
         PICK_ROW="> $PICK_ROW"
         PICK_ROW_STYLE=$PICK_STYLE_FOCUS
     else PICK_ROW="  $PICK_ROW"; fi
+    if (($1 == 0)) && pick_submit_waits; then PICK_ROW_STYLE+=$PICK_STYLE_MUTED; fi
 }
 
 pick_item_line() {

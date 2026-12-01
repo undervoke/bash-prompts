@@ -127,8 +127,8 @@ pick_read_byte() {
 pick_read_key() {
     # With $1=1, only start a key if input is queued. Once started, finish
     # decoding it as usual. Returns 1 on cancellation/lost terminal and
-    # 2 on resize, an empty queue, or a one-second tick when $2=1.
-    local start seq part
+    # 2 on resize or an empty queue.
+    local start seq
     # The read carries a one-second timeout as an interrupt backstop:
     # a returning caller trap resumes inside read, so without it the
     # cancel would wait for the next keypress. A failure ends the
@@ -154,9 +154,13 @@ pick_read_key() {
             # The timeout tick also picks up a resized terminal.
             pick_term_size
             [[ $PICK_TROWS == "$PICK_PREV_ROWS" && $PICK_TCOLS == "$PICK_PREV_COLS" ]] || return 2
-            [[ ${2:-0} != 1 ]] || return 2
         done
     fi
+    pick_decode_key
+}
+
+pick_decode_key() {
+    local seq part
     # A key that arrived after a returning handler fired must not be
     # dispatched: the terminal is already restored, so cancel instead
     # of acting on stale input.

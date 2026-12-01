@@ -38,6 +38,11 @@ pick_inplace_review() {
     ((PICK_SUBMIT_GROUP >= 0)) && [[ -n $PICK_REVIEW_TITLE ]]
 }
 
+pick_submit_waits() {
+    # On its entry, Submit stays dim until the in-place review lets it submit.
+    pick_inplace_review && pick_at_submit_entry && [[ $PICK_REVIEW_STATE != ready ]]
+}
+
 pick_at_submit_entry() {
     pick_on_submit_page || pick_at_side_submit
 }
@@ -50,6 +55,7 @@ pick_review_open() {
     PICK_CONFIRM_PROMPT=$PICK_REVIEW_TITLE
     PICK_CONFIRM_OFFSET=0
     PICK_CONFIRM_COLS=
+    PICK_REVIEW_SPIN=0
     if [[ -n ${PICK_REVIEW_START-} ]]; then
         PICK_REVIEW_HOOK=1
         "$PICK_REVIEW_START" || status=$?
@@ -98,6 +104,30 @@ pick_review_cancel() {
     PICK_REVIEW_HOOK=0
 }
 
+pick_review_read() {
+    # A Bash 3.2 read -n forces VMIN=1 and can't use a subsecond timeout.
+    # Give dd one decisecond, then restore nonblocking reads before decoding.
+    local seq
+    stty time 1 || return 1
+    [[ -z $PICK_GOT_SIGNAL ]] || return 1
+    pick_read_byte
+    [[ -z $PICK_GOT_SIGNAL ]] || return 1
+    stty time 0 || return 1
+    [[ -z $PICK_GOT_SIGNAL ]] || return 1
+    [[ -n $seq ]] || return 2
+    PICK_PRESSED=$seq
+    pick_decode_key
+}
+
+pick_review_spin() {
+    local d=$PICK_REVIEW_LINE
+    ((d >= 0)) && pick_inline || return 0
+    PICK_REVIEW_SPIN=$(((PICK_REVIEW_SPIN + 1) % ${#PICK_SPINNER_FRAMES[@]}))
+    PICK_FRAME[d]=${PICK_SPINNER_FRAMES[PICK_REVIEW_SPIN]}${PICK_CONFIRM_LINE[0]#"${PICK_SPINNER_FRAMES[0]}"}
+    pick_frame_line "$d" "$((PICK_PREV_COLS - 1))"
+    pick_repaint_line "$d" "$PICK_LINE"
+}
+
 pick_review_wait() {
     # While waiting, only navigation and cancellation reach the main loop.
     # Submit presses are consumed here even if the job finishes on the next tick.
@@ -112,10 +142,12 @@ pick_review_wait() {
             return 2
         fi
         got=0
-        pick_read_key 0 1 || got=$?
+        pick_review_read || got=$?
         ((got != 1)) || return 1
         if ((got == 2)); then
+            pick_term_size
             [[ $PICK_TROWS == "$PICK_PREV_ROWS" && $PICK_TCOLS == "$PICK_PREV_COLS" ]] || return 2
+            pick_review_spin || return 1
             continue
         fi
         pick_key_action "$PICK_PRESSED"
@@ -277,7 +309,7 @@ pick_review_frame() {
                 PICK_CONFIRM_COLS=$cols
                 PICK_CONFIRM_LINE=(); PICK_CONFIRM_STYLE=(); PICK_CONFIRM_SPANS=()
                 case $PICK_REVIEW_STATE in
-                    running) pick_confirm_line 'Reviewing changes…' "$PICK_STYLE_MUTED" ;;
+                    running) pick_confirm_line "${PICK_SPINNER_FRAMES[0]} Reviewing changes…" "$PICK_STYLE_MUTED" ;;
                     paused) pick_confirm_line 'Review canceled.' "$PICK_STYLE_MUTED" ;;
                     refused)
                         while IFS= read -r line; do pick_confirm_line "$line" "$PICK_STYLE_ERROR"; done <<< "${PICK_REVIEW_MESSAGE:-These values cannot be submitted.}"
@@ -301,7 +333,12 @@ pick_review_frame() {
         pick_frame_row "$PICK_CLIPPED$counter" "$PICK_STYLE_TITLE"
     fi
     for ((d=PICK_CONFIRM_OFFSET; d<end; d++)); do
-        pick_frame_row "${PICK_CONFIRM_LINE[d]}" "${PICK_CONFIRM_STYLE[d]}" "${PICK_CONFIRM_SPANS[d]}"
+        line=${PICK_CONFIRM_LINE[d]}
+        if ((d == 0)) && [[ $PICK_REVIEW_STATE == running ]]; then
+            PICK_REVIEW_LINE=$frame_at
+            line=${PICK_SPINNER_FRAMES[PICK_REVIEW_SPIN]}${line#"${PICK_SPINNER_FRAMES[0]}"}
+        fi
+        pick_frame_row "$line" "${PICK_CONFIRM_STYLE[d]}" "${PICK_CONFIRM_SPANS[d]}"
     done
 }
 
