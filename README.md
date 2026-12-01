@@ -550,6 +550,7 @@ mixes with other rows and shares their tabs, prerequisites, and result.
 | Array | Contract |
 |---|---|
 | `PICK_EDIT` | Function Edit runs for the row, as `function <row index>` in the calling shell. It finds the row's value in `PICK_VALUE`, sets `PICK_VALUE`, and returns `0` to change the row; another status leaves it. It must not print, read standard input, or start another prompt, because the prompt still owns the terminal. |
+| `PICK_LINK` | ID of another row. Toggle and Edit on this row open that row's page and move the focus to it instead of changing this row; Prev/next value does nothing here. |
 | `PICK_VALUES` | For an edit row, the fixed values offered beside an edited one; may be empty. |
 | `PICK_FORMAT` | Function that shows the row's value, as `function <value> <row index>`; it sets `PICK_TEXT`. Every change shows all values again, so it may show what other rows hold. |
 | `PICK_LABEL_STYLE` | `strong`, `warning`, `error`, or `muted`: the label in bold, in the warning or error color, or dim like a note; also on a read-only row; bold too while the row has the focus. |

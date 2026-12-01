@@ -59,6 +59,8 @@
 #     pick_keybinding. It reads and sets PICK_VALUE and returns 0 to change the
 #     row. PICK_VALUES are then fixed values beside the edited one, and
 #     PICK_CURRENT and PICK_CHOICE may be any text.
+#   PICK_LINK[i]    ID of another row: Toggle and Edit move the focus to it,
+#     opening its page, instead of changing this row.
 #   PICK_FORMAT[i]  function that shows the value: sets PICK_TEXT from the value
 #     in $1 and the row index in $2. Every change shows all values again, so
 #     it may show what other rows hold.
@@ -225,6 +227,7 @@ PICK_DEPS=()
 PICK_VALID=()
 PICK_DISABLED=()
 PICK_FOCUSABLE=()
+PICK_LINK=()
 PICK_DIRECT=()
 PICK_STATE=()
 unset PICK_VALUE

@@ -199,14 +199,26 @@ pick_row_names() {
 pick_change_value() {
     # Toggle: without an Edit key it edits a row that can be edited.
     local idx=${PICK_FOCUS[PICK_CURSOR]}
-    if [[ -n ${PICK_EDIT[idx]-} ]] && ((${#PICK_KEYS_EDIT[@]} == 0)); then pick_edit_value "$idx"
+    if [[ -n ${PICK_LINK[idx]-} ]]; then pick_follow_link "$idx"
+    elif [[ -n ${PICK_EDIT[idx]-} ]] && ((${#PICK_KEYS_EDIT[@]} == 0)); then pick_edit_value "$idx"
     else pick_next_value; fi
 }
 
 pick_edit_row() {
     local idx=${PICK_FOCUS[PICK_CURSOR]}
-    if [[ -n ${PICK_EDIT[idx]-} ]]; then pick_edit_value "$idx"
+    if [[ -n ${PICK_LINK[idx]-} ]]; then pick_follow_link "$idx"
+    elif [[ -n ${PICK_EDIT[idx]-} ]]; then pick_edit_value "$idx"
     else pick_next_value; fi
+}
+
+pick_follow_link() {
+    # $1 = row; opens the page of the row its PICK_LINK names and focuses it.
+    local j
+    pick_find_id_into "${PICK_LINK[$1]}" j
+    ((j >= 0)) || return 0
+    pick_show_page "${PICK_ITEM_PAGE[j]:-0}"
+    PICK_LAYOUT_FOCUS=0
+    pick_search_cursor "$j"
 }
 
 pick_page_action() {
@@ -225,7 +237,7 @@ pick_next_value() {
     # $1 = -1 to go backwards.
     local idx=${PICK_FOCUS[PICK_CURSOR]}
     PICK_MSG=
-    if ! pick_focusable "$idx"; then return 0; fi
+    if ! pick_focusable "$idx" || [[ -n ${PICK_LINK[idx]-} ]]; then return 0; fi
     if [[ -n ${PICK_DISABLED[idx]:-} ]]; then pick_message "$PICK_STYLE_ERROR" "${PICK_DISABLED[idx]}"; return 0; fi
     if ! pick_next_allowed "$idx" "${1-}"; then
         pick_missing_names "$idx"
