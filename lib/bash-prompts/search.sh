@@ -267,6 +267,23 @@ pick_search_open_nearest() {
     pick_search_open "$PICK_SEARCH_NEAREST" "${1:--1}"
 }
 
+pick_search_climb_up() {
+    # $1 = container to climb from, $2 = whose own bar may stop it (default $1).
+    # Up stops at the first tab bar above the rows, so the bar takes focus
+    # before the box that sits above it.
+    local g=$1 from=${2:-$1}
+    if pick_on_submit_page || pick_at_side_submit; then return 1; fi
+    while ((g >= 0)); do
+        if ((g != from)) && [[ ${PICK_LAYOUT_KIND[g]-} == tabs ]]; then
+            pick_search_focus_container "$g"
+            return
+        fi
+        if [[ -n ${PICK_SEARCH_BOX[g]-} ]]; then pick_search_open "$g" "$from"; return; fi
+        g=${PICK_ENTRY_OF[g]:--1}
+    done
+    return 1
+}
+
 pick_search_open_group() {
     [[ -n ${PICK_SEARCH_BOX[$1]-} ]] || return 1
     if pick_on_submit_page || pick_at_side_submit; then return 1; fi
@@ -278,12 +295,12 @@ pick_search_move_up() {
     # Up from the first focusable row opens the nearest box, even when
     # passive rows sit before it.
     local k
-    if ((PICK_LAYOUT_FOCUS)); then pick_search_open_nearest "${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}"
+    if ((PICK_LAYOUT_FOCUS)); then pick_search_climb_up "${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}"
     else
         for ((k=0; k<PICK_CURSOR; k++)); do
             pick_focusable "${PICK_FOCUS[k]}" && return 1
         done
-        pick_search_open_nearest
+        pick_search_climb_up "$PICK_ROOT" -1 || pick_search_open_nearest
     fi
 }
 

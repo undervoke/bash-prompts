@@ -309,7 +309,7 @@ pick_move_entry() {
     ((n)) || return 0
     to=$((at + $1))
     if ((to < 0 && PICK_SEARCH_ENABLED)) && [[ ${PICK_LAYOUT_KIND[g]} == side ]]; then
-        if pick_search_open_nearest "$g"; then return 0; fi
+        if pick_search_climb_up "$g"; then return 0; fi
     fi
     if ((!g)) || [[ ${PICK_LAYOUT_KIND[g]} == tabs ]]; then to=$(((to + n) % n))
     elif ((to < 0)); then PICK_LAYOUT_FOCUS=$((PICK_LAYOUT_FOCUS - 1)); return 0
