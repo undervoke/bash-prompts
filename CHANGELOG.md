@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.21.2 - 2026-12-01
+
+- Up from the rows focuses the nearest tab bar above them before the search box, matching Down.
+
 ## 0.21.1 - 2026-12-01
 
 - The in-place review shows a spinner while it runs.
