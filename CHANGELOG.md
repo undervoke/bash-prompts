@@ -2,7 +2,7 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
-## Unreleased
+## 0.21.1 - 2026-12-01
 
 - The in-place review shows a spinner while it runs.
 - Submit is dimmed while its in-place review is not ready.
