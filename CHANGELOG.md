@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.22.0 - 2026-12-01
+
+- `PICK_LINK` makes a row a link: Toggle and Edit open the page of the row it names and focus that row.
+
 ## 0.21.2 - 2026-12-01
 
 - Up from the rows focuses the nearest tab bar above them before the search box, matching Down.
