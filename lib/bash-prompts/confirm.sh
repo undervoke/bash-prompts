@@ -25,7 +25,7 @@ pick_confirm_action() {
     case $action in
         up) ((PICK_CONFIRM_OFFSET == 0)) || PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET - 1)) ;;
         down) PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET + 1)) ;;
-        prev_value|next_value|prev_tab|next_tab) PICK_CONFIRM_AT=$((1 - PICK_CONFIRM_AT)) ;;
+        left|right|prev_value|next_value|prev_tab|next_tab) PICK_CONFIRM_AT=$((1 - PICK_CONFIRM_AT)) ;;
         choose)
             if ((PICK_CONFIRM_AT == 0)); then PICK_KEY_ACTION=confirmed
             else PICK_CONFIRMING=0; fi
@@ -158,8 +158,8 @@ pick_review_wait() {
                 if pick_at_side_submit; then pick_review_cancel; fi
                 return 0
                 ;;
-            prev_value|next_value)
-                if ((PICK_LAYOUT_FOCUS)) && pick_on_submit_page; then pick_review_cancel; return 0; fi
+            left|right)
+                if pick_on_submit_page; then pick_review_cancel; return 0; fi
                 ;;
             toggle|edit)
                 if pick_on_submit_page && ((PICK_LAYOUT_FOCUS || PICK_CURSOR == 1)); then return 0; fi
@@ -174,7 +174,7 @@ pick_review_action() {
     local side=0 action=$PICK_KEY_ACTION
     if pick_at_side_submit; then side=1; fi
     if ((PICK_REVIEW_FOCUS)); then
-        if [[ $PICK_PRESSED == Esc ]]; then action=leave; fi
+        if [[ $PICK_PRESSED == Esc || $action == cancel ]]; then action=leave; fi
         PICK_KEY_ACTION=
         case $action in
             up)
@@ -185,9 +185,9 @@ pick_review_action() {
                 if ((PICK_CONFIRM_OFFSET < PICK_REVIEW_EDGE)); then PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET + 1))
                 elif ((!side)); then PICK_REVIEW_FOCUS=0; fi
                 ;;
-            prev_value) if ((side)); then PICK_REVIEW_FOCUS=0; fi ;;
+            left) if ((side)); then PICK_REVIEW_FOCUS=0; fi ;;
             leave) PICK_REVIEW_FOCUS=0; if ((!side)); then PICK_KEY_ACTION=leave; fi ;;
-            prev_tab|next_tab|cancel|back) PICK_REVIEW_FOCUS=0; PICK_KEY_ACTION=$action ;;
+            prev_tab|next_tab|back) PICK_REVIEW_FOCUS=0; PICK_KEY_ACTION=$action ;;
         esac
         return 0
     fi
@@ -198,7 +198,7 @@ pick_review_action() {
         case $action in
             submit) ;;
             toggle|edit) ((side || PICK_LAYOUT_FOCUS || !PICK_CURSOR)) || return 1 ;;
-            next_value) ((side)) || return 1 ;;
+            right) ((side)) || return 1 ;;
             down) ((!side && PICK_LAYOUT_FOCUS)) || return 1 ;;
             *) return 1 ;;
         esac
@@ -210,7 +210,7 @@ pick_review_action() {
         return 0
     fi
     [[ $PICK_REVIEW_STATE != running ]] || return 1
-    if ((side)) && [[ $action == next_value ]] && ((PICK_REVIEW_HEIGHT)); then
+    if ((side)) && [[ $action == right ]] && ((PICK_REVIEW_HEIGHT)); then
         PICK_REVIEW_FOCUS=1
     elif ((!side && !PICK_LAYOUT_FOCUS && !PICK_CURSOR && PICK_REVIEW_HEIGHT)) && [[ $action == up ]]; then
         PICK_REVIEW_FOCUS=1

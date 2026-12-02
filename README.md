@@ -59,6 +59,12 @@ ID must exist and be included. An unfocusable initial row gives focus to the
 first focusable row on its page, if there is one. Cancel leaves `PICK_VALUE` unchanged.
 Checkbox state and dependency inputs do not affect single selection.
 
+`PICK_NUMBERS=1` numbers the rows of a page in display order, in
+`pick_select`, `pick_multiselect`, and `pick_dependencies`. A digit moves to
+its row, and in `pick_select` a complete number also chooses it. With ten
+rows or more, a digit that can start a longer number waits for the next key.
+A digit bound to an action keeps that action.
+
 ## Multi-select
 
 ```bash
@@ -133,8 +139,6 @@ PICK_GROUP=(terminal code documents)
 PICK_GROUP_TAIL=(documents)
 PICK_MAX_GROUP_DEPTH=8
 PICK_GROUP_JUMP_DEPTH=1
-PICK_KEYS_PREV_GROUP=(Left h)
-PICK_KEYS_NEXT_GROUP=(Right l)
 
 pick_separator formatter 'Formatting'
 pick_separator notes                 # A plain divider
@@ -161,14 +165,15 @@ into one unnamed group.
 
 `PICK_GROUP_JUMP_DEPTH` sets the structural depth for group jumps and defaults
 to `1`; root groups are depth 1. It must be a positive integer; other values
-return an input error. `PICK_KEYS_PREV_GROUP` and
-`PICK_KEYS_NEXT_GROUP` are unbound by default. Bind them to focus the first
-included item of the previous or next group at that depth. Jumps follow
+return an input error. `PICK_KEYS_PREV_GROUP` and `PICK_KEYS_NEXT_GROUP`,
+PgUp and PgDn by default, focus the first included item of the previous or
+next group at that depth. Jumps follow
 display order, including tail ordering, and change only the focus, preserving
 selection and dependency state. An item above the reference depth moves to the
 nearest eligible group in that direction. Unnamed groups remain eligible
-destinations. A jump past either end leaves the focus unchanged. A reference
-depth deeper than the tree has no destination.
+destinations. Without a group in that direction, as past either end or at a
+reference depth deeper than the tree, the keys move the focus a page of rows,
+stopping at the ends.
 
 `pick_separator [before-id [label]]` inserts a display-only row before the
 specified item and any headers newly entered for that item. An empty or
@@ -393,12 +398,15 @@ when no entry is remembered, and returns the active page's ID. An unknown ID
 starts at the first page. Each container remembers its entry, and each page
 keeps its cursor and scroll position while the prompt is open.
 
-In a tab bar, Left/Right switches entries, Down/Toggle/Edit goes in one level,
-and Up goes out. In a column, Up/Down moves across sections, Right/Toggle/Edit
-goes in, and Up from the first entry goes out if there is a parent. From the
-rows, Up at the first item reaches an innermost tab bar, while Left reaches
-an innermost side column. Esc and Backspace go out one level. At the top,
-Esc follows its binding and Backspace does nothing by default. `[` and `]`
+In a tab bar, Left/Right switches entries, Down/Toggle/Edit/Submit goes in
+one level, and Up goes out. In a column, Up/Down moves across sections,
+Right/Toggle/Edit/Submit goes in, and Up from the first entry, or Left in a
+column inside another container, goes out. From the rows, Up at the first
+item reaches an innermost tab bar. Left/Right switch to the entry before or
+after in the innermost tabs, keeping the focus in the rows, while Left
+reaches an innermost side column instead. Esc, the Cancel keys, and
+Backspace go out one level. At the top, Cancel applies and Backspace does
+nothing by default. `[` and `]`
 step through the root entries in order, expanding tabs at any depth. Each
 side container below the root is one step and reopens at
 its remembered entry.
@@ -475,7 +483,7 @@ fi
 | `PICK_WHILE_OFF` | Optional value from `PICK_VALUES` used when a prerequisite is turned off, unless a `PICK_OFF` value is picked. |
 | `PICK_RESULT` | Output: the value in effect. |
 
-Toggle and Prev/next value change the value in place, a changed value is shown in color, and tabs
+Toggle, and Prev/next value where they are bound, change the value in place, a changed value is shown in color, and tabs
 count the rows that change. A long label is shortened before its value. A note
 that does not fit its row is shown in full below the list while focused.
 
@@ -568,8 +576,8 @@ values are shortened, and notes start after the reserved column.
 
 `PICK_CURRENT` and `PICK_CHOICE` of an edit row may be any text. Toggle and
 Prev/next value move it through its fixed values, the texts it started from, and
-those entered, so no entered one is lost. For a key row these must be keys. Without
-`PICK_KEYS_EDIT`, Toggle runs the function instead. An edit row cannot be edited
+those entered, so no entered one is lost. For a key row these must be keys. Edit,
+`e` by default, runs the function; with `PICK_KEYS_EDIT=()`, Toggle runs it instead. An edit row cannot be edited
 while a prerequisite is off.
 
 The headers appear where a shown row has cells or an edit function. On a narrow
@@ -587,7 +595,7 @@ fi
 ```
 
 `PICK_VALUE` holds the key, input and output; an input that could not be entered
-means none yet, and entry starts at once. Toggle enters another key. It returns `0` on
+means none yet, and entry starts at once. `e` enters another key. It returns `0` on
 submission, `1` on cancellation, `2` for invalid input or no interactive
 terminal, and `3` on Back.
 
@@ -720,23 +728,26 @@ produces plain text; without color capability only bold and dim apply.
 All interactive APIs read their active bindings at the start of each call.
 Single selection uses Up, Down, Submit, Back, and Cancel; multi-selection
 also uses Toggle, All, and Clear, and value rows use Toggle, Edit, and Prev/next
-value. With a root tab bar or left column, Prev/next value and Prev/next tab
-keys also navigate the layout. Prev/next group jumps are available in every
-interactive API when bound. `pick_dependencies` supports Back; the
-compatibility entry point `pick_run` leaves it unbound.
+value. With a root tab bar or left column, Left/Right and Prev/next tab keys
+also navigate the layout; value rows also use Left/Right on the separate
+confirmation. Prev/next group jumps are available in every interactive API.
+`pick_dependencies` supports Back; the compatibility entry point `pick_run`
+leaves it unbound.
 Defaults are initialized when the library is sourced:
 
 ```bash
 PICK_KEYS_UP=(Up k)
 PICK_KEYS_DOWN=(Down j)
-PICK_KEYS_PREV_GROUP=()
-PICK_KEYS_NEXT_GROUP=()
+PICK_KEYS_PREV_GROUP=(PgUp)
+PICK_KEYS_NEXT_GROUP=(PgDn)
 PICK_KEYS_PREV_TAB=('[')
 PICK_KEYS_NEXT_TAB=(']')
-PICK_KEYS_PREV_VALUE=(Left h)
-PICK_KEYS_NEXT_VALUE=(Right l)
+PICK_KEYS_LEFT=(Left h)
+PICK_KEYS_RIGHT=(Right l)
+PICK_KEYS_PREV_VALUE=()
+PICK_KEYS_NEXT_VALUE=()
 PICK_KEYS_TOGGLE=(Space)
-PICK_KEYS_EDIT=()
+PICK_KEYS_EDIT=(e)
 PICK_KEYS_ALL=(a)
 PICK_KEYS_CLEAR=(n)
 PICK_KEYS_SUBMIT=(Enter)
@@ -756,8 +767,8 @@ PICK_KEYS_SUBMIT=(Enter f)
 ```
 
 A token is one printable ASCII character or one of `Up`, `Down`, `Left`,
-`Right`, `Space`, `Enter`, `Esc`, `Tab`, `Shift+Tab`, `Backspace`, `Cmd+Enter`,
-`Option+Enter`. A literal space normalizes to `Space`. Arrow tokens recognize
+`Right`, `PgUp`, `PgDn`, `Space`, `Enter`, `Esc`, `Tab`, `Shift+Tab`,
+`Backspace`, `Cmd+Enter`, `Option+Enter`. A literal space normalizes to `Space`. Arrow tokens recognize
 unmodified CSI and SS3 terminal sequences. `Cmd+Enter` is `CSI 13;9u`, which
 requires a custom terminal key mapping; tmux can pass it on as `Option+Enter`.
 `Option+Enter` is Esc followed by Enter and requires the terminal to send
@@ -770,11 +781,13 @@ belongs to one action; repeated aliases within that action are deduplicated.
 aliases, and defaults to `1`: Down from the last row wraps to the first, and
 Up from the first wraps to the last, by way of the tabs where there are any. Set it
 to `0` to retain bounded movement.
-Back is unbound by default; bind it to let a caller step backwards through
-its own sequence of prompts. Leave adds aliases for going up one level in a
-layout or returning from submit review to the rows. Esc goes up one level in
-a layout regardless of its other binding. To assign Backspace to another
-action, first remove it from Leave. Unknown tokens or conflicting actions
+A caller with a previous prompt sets `PICK_BACK=1`: Cancel then returns `3`,
+as Back does, so Esc and `q` step back through its own sequence of prompts,
+and only its first prompt cancels. Back is unbound by default. Leave adds
+aliases for going up one level in a layout or returning from submit review to
+the rows. Esc and the Cancel keys go up one level in a layout before Cancel
+applies, and Esc does so regardless of its other binding. To assign Backspace
+to another action, first remove it from Leave. Unknown tokens or conflicting actions
 fail before opening the UI: `pick_run` returns `1` and the others return `2`.
 
 The hint below the list shows the active bindings, and a message appears above it until the next action; both wrap to the terminal width. The actions have these semantics:
@@ -782,21 +795,21 @@ The hint below the list shows the active bindings, and a message appears above i
 | Action | `pick_select` | `pick_multiselect` | `pick_run` |
 |---|---|---|---|
 | Up / down | Move highlight | Move | Move |
-| Prev / next group | Jump at `PICK_GROUP_JUMP_DEPTH` | Jump | Jump |
+| Prev / next group | Jump at `PICK_GROUP_JUMP_DEPTH`, or move a page without a group there | Jump | Jump |
 | Toggle | — | Toggle | Toggle with cascading deselection, or refuse a locked row in lock mode |
 | All | — | Select editable rows | Select editable rows if closure succeeds |
 | Clear | — | Clear editable rows | Clear editable direct choices; retain automatic choices |
 | Submit | Return highlighted ID | Submit, including empty | Submit a nonempty selection |
 | Back | Return `3` with the highlighted ID | Return `3` with current flags | — |
-| Cancel | Cancel | Cancel | Cancel |
+| Cancel | Cancel, or return `3` with `PICK_BACK=1` | Cancel, or return `3` with `PICK_BACK=1` | Cancel |
 
 `pick_dependencies` uses the dependency actions above, accepts an empty Submit,
 and returns `3` on Back with the current flags. Read-only checkbox states are
 preserved by Toggle, All, Clear, and dependent deselection.
 
 `pick_choices` moves the focused row to its next allowed value on Toggle and Next
-value and to the previous one on Prev value, and edits it on Edit, which on a row
-that cannot be edited does what Toggle does. It submits any values but a shared key,
+value and to the previous one on Prev value, which are unbound by default, and
+edits it on Edit, which on a row that cannot be edited does what Toggle does. It submits any values but a shared key,
 after the confirmation if there is one, and returns `3` on Back. Prev/next tab keys
 wrap around. `pick_keybinding` uses Toggle, Submit, Back, and Cancel;
 while a key is typed, Enter takes it, Esc leaves it, and letters are text.
@@ -813,6 +826,11 @@ ambiguous-width characters as wide can still wrap those rows.
 
 ## Helpers
 
+- `pick_leave [title [stay [leave]]]` asks whether to leave and lose what
+  changed, as a caller does when Cancel ends its first prompt with changes to
+  lose. It starts on Stay, so Enter stays; Esc and the Cancel keys leave, and
+  `1` and `2` choose. It returns `0` to leave, `1` to stay, and `2` without a
+  terminal. The title defaults to `Leave without submitting?`.
 - `pick_find_id <id>` / `pick_find_label <label>` print the first matching
   index, or `-1` if absent. Labels need not be unique; IDs are unique.
 - `pick_selected_indices` fills `PICK_SELECTED_INDICES` with the indices of
@@ -886,17 +904,18 @@ locked one is red; `embedded` shows such a column inside a sub-tab, beside an
 ordinary sub-tab and tabs, with column headers of its own; `keybinding` shows a key per row
 in columns, with a check, and a key on its own. `nested` demonstrates four levels,
 parent counts, tail ordering, separators inside and between groups, and
-Left/Right group jumps at depth 2; `separators` demonstrates dividers in a
+PgUp/PgDn group jumps at depth 2; `separators` demonstrates dividers in a
 single-select list without groups. `containers` opens a tab bar inside a
 left column inside a root tab.
 
 `examples/wizard.sh` asks two `pick_multiselect` steps and a `pick_select`
-review. Enter moves to the next step; Shift+Tab (bound through
-`PICK_KEYS_BACK` from the second step on) returns to the previous one with its
-answers kept. The review lists each answer: Enter on one reopens that step and
-returns to the review, Enter on Finish prints the result. Esc or `q` cancels.
-The script keeps its own answers and step order; the library supplies only
-the prompts and the Back return status.
+review. Enter moves to the next step; Esc or `q` (with `PICK_BACK=1` from the
+second step on) returns to the previous one with its answers kept. The review
+lists each answer: Enter on one reopens that step, and Enter or Esc there
+returns to the review; Enter on Finish prints the result. Esc on the first
+step cancels, asking with `pick_leave` first when an answer changed. The
+script keeps its own answers and step order; the library supplies the prompts,
+the Back return status, and the leave question.
 
 `examples/keys.sh` uses w/s or arrows to move, x/Space to toggle,
 uppercase A/C to select/clear all, f/Enter to submit, and z/Esc to cancel.

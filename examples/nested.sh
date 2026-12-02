@@ -1,5 +1,5 @@
 #!/bin/bash
-# Recursive groups, tail ordering, separators, and opt-in group jumps.
+# Recursive groups, tail ordering, separators, and group jumps.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
 
@@ -19,10 +19,8 @@ pick_group images 'Images' media
 pick_group snippets 'Snippets' media
 PICK_GROUP=(terminal code text lint web images snippets)
 PICK_GROUP_TAIL=(text)
-# Jump between groups at depth 2: Code, Lint, Text (tail), Web, Media.
+# PgUp/PgDn jump between groups at depth 2: Code, Lint, Text (tail), Web, Media.
 PICK_GROUP_JUMP_DEPTH=2
-PICK_KEYS_PREV_GROUP=(Left h)
-PICK_KEYS_NEXT_GROUP=(Right l)
 pick_separator formatter '--- Formatting ---'
 pick_separator web '--- Reference material ---'
 

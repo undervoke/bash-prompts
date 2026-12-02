@@ -344,7 +344,8 @@ pick_jump_group() {
     # $1 = -1 for the previous group, 1 for the next. Focuses the first
     # focusable item of the adjacent group at PICK_JUMP_DEPTH. Items above
     # that depth use their display position to pick the nearest group in
-    # the requested direction. No destination leaves the focus in place.
+    # the requested direction. Without such a group, the focus moves a page
+    # of rows instead, stopping at the ends.
     local dir=$1 i ref cur=-1 last=-2 end k
     local -a refs=() starts=()
     for ((i=0; i<${#PICK_FOCUS[@]}; i++)); do
@@ -379,5 +380,31 @@ pick_jump_group() {
             done
         done
     fi
+    pick_page_rows "$dir"
+}
+
+pick_page_grouped() {
+    # 0 when the rows of the page fall in more than one place at
+    # PICK_JUMP_DEPTH, one of them a group, so a jump has a destination.
+    local k first=-2 grouped=0 apart=0
+    for ((k=0; k<${#PICK_FOCUS[@]}; k++)); do
+        pick_ref_group "${PICK_FOCUS[k]}" "$PICK_JUMP_DEPTH"
+        ((PICK_REFGROUP < 0)) || grouped=1
+        if ((k == 0)); then first=$PICK_REFGROUP
+        elif ((PICK_REFGROUP != first)); then apart=1; fi
+    done
+    ((grouped && apart))
+}
+
+pick_page_rows() {
+    # $1 = -1 up, 1 down; moves the focus by the rows the list shows, less
+    # two, to the nearest focusable row there, without wrapping.
+    local dir=$1 n=${#PICK_FOCUS[@]} page=$((PICK_VIEW_ROWS - 2)) at
+    ((page >= 1)) || page=1
+    at=$((PICK_CURSOR + dir * page))
+    ((at >= 0)) || at=0
+    ((at < n)) || at=$((n - 1))
+    while ((at >= 0 && at < n)) && ! pick_focusable "${PICK_FOCUS[at]}"; do at=$((at - dir)); done
+    ((at >= 0 && at < n)) && PICK_CURSOR=$at
     return 0
 }

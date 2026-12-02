@@ -20,7 +20,7 @@ pick_interact() {
     local rc=1 i got box pending=0 PICK_COUNTS_DIRTY=1 PICK_CLIP_CACHE=1
     local PICK_VALUE_GENERATION=0 PICK_REVIEW_GENERATION=-1 PICK_REVIEW_STATE= PICK_REVIEW_PID=
     local PICK_REVIEW_FOCUS=0 PICK_REVIEW_EDGE=0 PICK_REVIEW_HEIGHT=0 PICK_REVIEW_HOOK=0
-    local PICK_REVIEW_SPIN=0 PICK_REVIEW_LINE=-1
+    local PICK_REVIEW_SPIN=0 PICK_REVIEW_LINE=-1 PICK_VIEW_ROWS=1 PICK_NUMBER_TYPED=
     local -a PICK_SPINNER_FRAMES=()
     local PICK_REVIEW_TITLE=${PICK_CONFIRM_PROMPT-}
     local -a PICK_SIGNALS=(INT TERM)
@@ -108,6 +108,7 @@ pick_interact() {
             continue
         fi
         pick_key_action "$PICK_PRESSED"
+        pick_number_action
         if ((PICK_CONFIRMING)); then
             # The review frame clamps its scroll offset after each key.
             pending=0
@@ -140,6 +141,8 @@ pick_interact() {
             open) PICK_MSG=; pick_focus_in ;;
             prev_entry) PICK_MSG=; pick_move_entry -1 ;;
             next_entry) PICK_MSG=; pick_move_entry 1 ;;
+            prev_turn) PICK_MSG=; pick_turn_entry -1 ;;
+            next_turn) PICK_MSG=; pick_turn_entry 1 ;;
             prev_group) PICK_MSG=; pick_jump_group -1 ;;
             next_group) PICK_MSG=; pick_jump_group 1 ;;
             prev_tab) PICK_MSG=; pick_switch_page -1 ;;
@@ -148,10 +151,10 @@ pick_interact() {
             edit) pick_edit_row ;;
             prev_value) [[ $PICK_MODE != choices ]] || pick_next_value -1 ;;
             next_value) [[ $PICK_MODE != choices ]] || pick_next_value ;;
-            confirmed) rc=0; break ;;
+            confirmed|chosen) rc=0; break ;;
             all) pick_action all ;;
             clear) pick_action clear ;;
-            cancel) rc=1; break ;;
+            cancel) if [[ ${PICK_BACK:-0} == 1 ]]; then rc=3; else rc=1; fi; break ;;
             back) rc=3; break ;;
             submit)
                 if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
@@ -248,4 +251,22 @@ pick_choices() {
     pick_validate_items || return 2
     pick_prepare_choices || return 2
     pick_interact
+}
+
+pick_leave() {
+    # $1 = title, $2 = stay label, $3 = leave label. The caller's rows,
+    # groups, and layout stay untouched.
+    local PICK_PROMPT=${1:-Leave without submitting?} PICK_VALUE=stay PICK_BACK=0 PICK_NUMBERS=1 rc=0
+    local PICK_TABS=0 PICK_LEFTTABS=0 PICK_LEFTTABS_FRAME=0 PICK_TAB= PICK_SUBMIT_TAB= PICK_CONFIRM_PROMPT= PICK_ROOT_SEARCH=
+    local -a PICK_ID=(stay leave) PICK_LABEL=("${2:-Stay}" "${3:-Leave}")
+    local -a PICK_NOTE=() PICK_GROUP=() PICK_GROUP_ID=() PICK_GROUP_LABEL=() PICK_GROUP_PARENT=() PICK_GROUP_LAYOUT=() PICK_GROUP_TAIL=()
+    local -a PICK_GROUP_SEARCH=() PICK_FILTER_TEXT=() PICK_SUBTABS=() PICK_SEPARATOR_BEFORE=() PICK_SEPARATOR_LABEL=()
+    local -a PICK_DEPS=() PICK_VALID=() PICK_DISABLED=() PICK_FOCUSABLE=()
+    pick_select || rc=$?
+    case $rc in
+        0) [[ $PICK_VALUE == leave ]] ;;
+        1) return 0 ;;
+        3) return 1 ;;
+        *) return "$rc" ;;
+    esac
 }

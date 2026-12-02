@@ -1,6 +1,7 @@
 #!/bin/bash
 # Consumer-side composition: step order, saved answers, and navigation live here.
-# Enter moves forward, Shift+Tab goes back, and the review lists each
+# Enter moves forward, and Esc goes back from the second step on. Esc on the
+# first step asks before discarding changed answers. The review lists each
 # answer so it can be changed directly.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
@@ -11,6 +12,7 @@ component_state=(1 0 0)
 format_ids=(markdown html pdf)
 format_labels=(Markdown HTML PDF)
 format_state=(1 0 0)
+initial_state="${component_state[*]} ${format_state[*]}"
 
 # $1 = labels array name, $2 = state array name; prints checked labels.
 checked_labels() {
@@ -32,14 +34,14 @@ ask_step() {
             PICK_ID=("${component_ids[@]}")
             PICK_LABEL=("${component_labels[@]}")
             PICK_STATE=("${component_state[@]}")
-            PICK_KEYS_BACK=()
+            PICK_BACK=$return_to_review
             ;;
         2)
             PICK_PROMPT='Step 2 of 3: Which output formats?'
             PICK_ID=("${format_ids[@]}")
             PICK_LABEL=("${format_labels[@]}")
             PICK_STATE=("${format_state[@]}")
-            PICK_KEYS_BACK=(Shift+Tab)
+            PICK_BACK=1
             ;;
     esac
     PICK_GROUP=()
@@ -53,8 +55,7 @@ ask_step() {
     return "$rc"
 }
 
-# A step opened from the review returns there on Enter; Back leaves that
-# edit and resumes ordinary step-by-step navigation.
+# A step opened from the review returns there on Enter and on Esc.
 step=1
 return_to_review=0
 while true; do
@@ -66,8 +67,16 @@ while true; do
                 if ((return_to_review)); then step=3; else step=$((step + 1)); fi
                 return_to_review=0
                 ;;
-            3) step=$((step - 1)); return_to_review=0 ;;
-            1) printf 'Cancelled.\n'; exit 1 ;;
+            3)
+                if ((return_to_review)); then step=3; else step=$((step - 1)); fi
+                return_to_review=0
+                ;;
+            1)
+                # Only the first step cancels; it asks when answers changed.
+                if [[ "${component_state[*]} ${format_state[*]}" != "$initial_state" ]] &&
+                    ! pick_leave 'Discard your answers?' 'Keep answering' 'Discard'; then continue; fi
+                printf 'Cancelled.\n'; exit 1
+                ;;
             *) printf 'Prompt failed (status %s).\n' "$rc" >&2; exit "$rc" ;;
         esac
         continue
@@ -82,7 +91,7 @@ while true; do
     )
     PICK_GROUP=('' '' '')
     PICK_VALUE=finish
-    PICK_KEYS_BACK=(Shift+Tab)
+    PICK_BACK=1
     rc=0
     pick_select || rc=$?
     case $rc in
@@ -94,7 +103,6 @@ while true; do
             esac
             ;;
         3) step=2 ;;
-        1) printf 'Cancelled.\n'; exit 1 ;;
         *) printf 'Prompt failed (status %s).\n' "$rc" >&2; exit "$rc" ;;
     esac
 done

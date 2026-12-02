@@ -213,6 +213,7 @@ pick_render() {
     total=${#PICK_DKIND[@]}
     h=$((avail + 1))
     ((h <= total)) || h=$total
+    PICK_VIEW_ROWS=$h
     drow=${PICK_FOCUS_ROW[PICK_CURSOR]:-0}
     ((drow < PICK_OFFSET)) && PICK_OFFSET=$drow
     ((drow >= PICK_OFFSET + h)) && PICK_OFFSET=$((drow - h + 1))
@@ -740,7 +741,7 @@ pick_submit_line() {
 }
 
 pick_item_line() {
-    local idx=$1 pos=$2 mark="[ ]" notes why= reqs= k j g indent=
+    local idx=$1 pos=$2 mark="[ ]" notes why= reqs= k j g indent= number= n=${#PICK_FOCUS[@]}
     if ((idx >= ${#PICK_LABEL[@]})); then pick_submit_line "$pos"; return 0; fi
     g=${PICK_IGROUP[idx]}
     for ((k=PICK_GLEVEL[PICK_ROOT]; k<PICK_GLEVEL[g]; k++)); do indent="$indent  "; done
@@ -778,7 +779,8 @@ pick_item_line() {
         PICK_ROW="$indent> "
         PICK_ROW_STYLE=$PICK_STYLE_FOCUS
     else PICK_ROW="$indent  "; fi
-    PICK_ROW="$PICK_ROW${mark:+$mark }${PICK_LABEL[idx]}"
+    [[ ${PICK_NUMBERS:-0} != 1 ]] || printf -v number '%*d. ' "${#n}" "$((pos + 1))"
+    PICK_ROW="$PICK_ROW$number${mark:+$mark }${PICK_LABEL[idx]}"
     PICK_ROW_SPANS="${#PICK_ROW} MUTED"
     PICK_ROW="$PICK_ROW${notes:+  $notes}"
 }

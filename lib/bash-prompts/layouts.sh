@@ -321,6 +321,16 @@ pick_move_entry() {
     else pick_open_entry "${entries[to]}"; fi
 }
 
+pick_turn_entry() {
+    # $1 = -1 for the entry before, 1 for the one after, in the innermost
+    # tabs. The focus stays in the rows, or goes to the tabs of an entry
+    # that holds tabs of its own.
+    local depth=${#PICK_PATH[@]}
+    PICK_LAYOUT_FOCUS=$depth
+    pick_move_entry "$1"
+    if ((${#PICK_PATH[@]} > depth)); then PICK_LAYOUT_FOCUS=$((depth + 1)); else PICK_LAYOUT_FOCUS=0; fi
+}
+
 pick_focus_out() {
     # Leaves the rows for their container, or a container for its parent.
     if ((!PICK_LAYOUT_FOCUS)); then PICK_LAYOUT_FOCUS=${#PICK_PATH[@]}
@@ -339,6 +349,24 @@ pick_focus_in() {
         fi
     elif ((PICK_LAYOUT_FOCUS < ${#PICK_PATH[@]})); then PICK_LAYOUT_FOCUS=$((PICK_LAYOUT_FOCUS + 1))
     else PICK_LAYOUT_FOCUS=0; fi
+}
+
+pick_number_action() {
+    # With PICK_NUMBERS, a digit moves to the row of that number on the
+    # page, and in a single choice a complete number also chooses it. With
+    # ten rows or more, a digit that can start a longer number waits for
+    # the next key.
+    local first=$PICK_NUMBER_TYPED n=${#PICK_FOCUS[@]} number
+    PICK_NUMBER_TYPED=
+    [[ ${PICK_NUMBERS:-0} == 1 && $PICK_MODE != choices && -z $PICK_KEY_ACTION && $PICK_PRESSED == [0-9] ]] || return 0
+    ((!PICK_CONFIRMING && !PICK_LAYOUT_FOCUS && n)) || return 0
+    number=$((10#$first$PICK_PRESSED))
+    ((number >= 1 && number <= n)) || return 0
+    pick_focusable "${PICK_FOCUS[number - 1]}" || return 0
+    PICK_MSG=
+    PICK_CURSOR=$((number - 1))
+    if ((number * 10 <= n)); then PICK_NUMBER_TYPED=$number; return 0; fi
+    [[ $PICK_MODE != single ]] || PICK_KEY_ACTION=submit
 }
 
 pick_move_up() {
@@ -388,44 +416,52 @@ pick_move_down() {
 }
 
 pick_layout_action() {
-    # Interprets the bound action at the current level. Esc always leaves
-    # a level except at the top, where the caller's binding applies.
-    local depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS
+    # Interprets the bound action at the current level. Esc and the Cancel
+    # keys leave a level except at the top, where Cancel applies. Left and
+    # right switch tabs, and go out of and into a column.
+    local depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS kind
     if [[ $PICK_KEY_ACTION == leave ]]; then
         if ((!depth || level == 1)); then PICK_KEY_ACTION=; fi
         return 0
     fi
-    ((depth)) || return 0
-    if [[ $PICK_PRESSED == Esc ]] && ((level != 1)); then PICK_KEY_ACTION=leave; return 0; fi
+    if ((!depth)); then
+        case $PICK_KEY_ACTION in left|right) PICK_KEY_ACTION= ;; esac
+        return 0
+    fi
+    if [[ $PICK_PRESSED == Esc || $PICK_KEY_ACTION == cancel ]] && ((level != 1)); then PICK_KEY_ACTION=leave; return 0; fi
     if ((!level)); then
-        if [[ $PICK_KEY_ACTION == prev_value && ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == side ]]; then PICK_KEY_ACTION=leave; fi
+        kind=${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]}
+        case $PICK_KEY_ACTION in
+            left) if [[ $kind == side ]]; then PICK_KEY_ACTION=leave; else PICK_KEY_ACTION=prev_turn; fi ;;
+            right) if [[ $kind == side ]]; then PICK_KEY_ACTION=; else PICK_KEY_ACTION=next_turn; fi ;;
+        esac
     elif [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side ]]; then
         case $PICK_KEY_ACTION in
             up) PICK_KEY_ACTION=prev_entry ;;
             down) PICK_KEY_ACTION=next_entry ;;
+            left) if ((level == 1)); then PICK_KEY_ACTION=; else PICK_KEY_ACTION=leave; fi ;;
             *)
                 if pick_at_side_submit; then
                     case $PICK_KEY_ACTION in
                         toggle|edit) PICK_KEY_ACTION=submit ;;
-                        prev_value|next_value|prev_group|next_group) PICK_KEY_ACTION= ;;
+                        right|prev_value|next_value|prev_group|next_group) PICK_KEY_ACTION= ;;
                     esac
                 else
                     case $PICK_KEY_ACTION in
-                        prev_value) PICK_KEY_ACTION= ;;
-                        next_value|toggle|edit) PICK_KEY_ACTION=open ;;
+                        prev_value|next_value) PICK_KEY_ACTION= ;;
+                        right|toggle|edit|submit) PICK_KEY_ACTION=open ;;
                         prev_group|next_group) PICK_LAYOUT_FOCUS=0 ;;
-                        submit) [[ $PICK_MODE != single ]] || PICK_KEY_ACTION=open ;;
                     esac
                 fi
                 ;;
         esac
     else
         case $PICK_KEY_ACTION in
-            prev_value) PICK_KEY_ACTION=prev_entry ;;
-            next_value) PICK_KEY_ACTION=next_entry ;;
-            toggle|edit) PICK_KEY_ACTION=open ;;
+            left) PICK_KEY_ACTION=prev_entry ;;
+            right) PICK_KEY_ACTION=next_entry ;;
+            prev_value|next_value) PICK_KEY_ACTION= ;;
+            toggle|edit|submit) PICK_KEY_ACTION=open ;;
             prev_group|next_group) PICK_LAYOUT_FOCUS=0 ;;
-            submit) [[ $PICK_MODE != single ]] || PICK_KEY_ACTION=open ;;
         esac
     fi
 }

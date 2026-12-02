@@ -4,7 +4,7 @@
 pick_hint() {
     # $1 = width; fills PICK_HINT with the active bindings, wrapped to width.
     # Verbs follow the PICK_KEY_HELP order set by pick_prepare_keys.
-    local cols=$1 i seg line= verbs help move=move turn=value depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS
+    local cols=$1 i seg line= verbs help move=move turn=value lr=tab depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS kind
     if [[ -n $PICK_FIELD ]]; then PICK_HINT=('Enter save  Esc cancel'); return 0; fi
     if ((PICK_SEARCH_EDIT >= 0)); then
         PICK_HINT=('Up back  Enter list  Down continue  Esc clear'); return 0
@@ -13,12 +13,13 @@ pick_hint() {
     if ((PICK_CONFIRMING)); then
         move=scroll
         turn=choose
-        verbs=(up down - - - - prev next select - - - - back back back)
+        lr=choose
+        verbs=(up down - - - - prev next select - - - - back back back prev next)
         help[8]=Enter/Space
-    elif [[ $PICK_MODE == single ]]; then verbs=(up down prev next prev next - - - - - - select back cancel)
-    elif [[ $PICK_MODE == dependencies ]]; then verbs=(up down prev next prev next - - toggle - all clear submit back cancel)
+    elif [[ $PICK_MODE == single ]]; then verbs=(up down prev next prev next - - - - - - select back cancel - - -)
+    elif [[ $PICK_MODE == dependencies ]]; then verbs=(up down prev next prev next - - toggle - all clear submit back cancel - - -)
     elif [[ $PICK_MODE == choices ]]; then
-        verbs=(up down prev next prev next prev next - - - - submit back cancel)
+        verbs=(up down prev next prev next prev next - - - - submit back cancel - - -)
         i=${PICK_FOCUS[PICK_CURSOR]:--1}
         if ((i < 0)); then i=${#PICK_LABEL[@]}; verbs[6]=-; verbs[7]=-; fi
         if pick_on_submit_page || [[ -z ${PICK_EDIT[i]-} && ${help[8]} != off ]]; then
@@ -36,9 +37,13 @@ pick_hint() {
                 ((${#PICK_KEYS_EDIT[@]})) || verbs[8]=edit
             elif [[ ${help[9]} != off ]]; then verbs[9]=${verbs[8]}; fi
         fi
-    else verbs=(up down prev next prev next - - toggle - all none submit back cancel); fi
+    else verbs=(up down prev next prev next - - toggle - all none submit back cancel - - -); fi
+    [[ ${PICK_BACK:-0} != 1 ]] || verbs[14]=back
+    # Without groups the group keys only move a page, which goes unnamed.
+    if [[ ${verbs[5]} != - ]] && ((!PICK_CONFIRMING)) && ! pick_page_grouped; then verbs[4]=-; verbs[5]=-; fi
     if ((depth && level != 1 && !PICK_CONFIRMING)); then
-        # Esc leaves for the tabs here, whatever it is bound to.
+        # Esc and the Cancel keys leave for the tabs here, whatever Esc is
+        # bound to.
         for ((i=0; i<${#help[@]}; i++)); do
             seg=/${help[i]}/
             seg=${seg//\/Esc\//\/}
@@ -46,39 +51,48 @@ pick_hint() {
             seg=${seg%/}
             help[i]=${seg:-off}
         done
+        seg=Esc
+        [[ ${help[14]} == off ]] || seg="$seg/${help[14]}"
+        [[ ${help[15]} == off ]] || seg="$seg/${help[15]}"
+        help[14]=off
+        help[15]=$seg
         verbs[15]=tabs
-        if [[ ${help[15]} == off ]]; then help[15]=Esc
-        else help[15]="Esc/${help[15]}"; fi
-        # Prev value leaves for the column of left tabs too.
-        if ((!level)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]} == side && ${help[6]} != off ]]; then
-            help[15]="${help[6]}/${help[15]}"
-            verbs[6]=-
-            [[ ${verbs[7]} == - ]] || verbs[7]=$turn
+        # Left leaves a page beside a column, and a column inside another
+        # container; in a page of tabs, left and right switch tabs.
+        if ((level)); then kind=${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]}
+        else kind=${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]}; fi
+        if [[ $kind == side ]]; then
+            [[ ${help[16]} == off ]] || help[15]="${help[16]}/${help[15]}"
+            verbs[16]=-
+            ((level)) || verbs[17]=-
+        elif ((!level)); then
+            verbs[16]=prev; verbs[17]=next
         fi
     fi
     if ((level && !PICK_CONFIRMING)); then
-        turn=tab
-        verbs[2]=-; verbs[3]=-; verbs[4]=-; verbs[5]=-; verbs[6]=prev; verbs[7]=next; verbs[8]=-; verbs[9]=-
-        [[ $PICK_MODE != single ]] || verbs[12]=-
+        verbs[2]=-; verbs[3]=-; verbs[4]=-; verbs[5]=-; verbs[6]=-; verbs[7]=-; verbs[8]=-; verbs[9]=-; verbs[12]=-
+        verbs[16]=prev; verbs[17]=next
         # The left column goes up and down, and opens its tab to the right;
         # its submit item submits instead.
         if [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side ]]; then
-            move=tab; verbs[6]=-; verbs[7]=open
+            move=tab; verbs[16]=-; verbs[17]=open
             if pick_at_side_submit; then
-                if ! pick_inplace_review || [[ $PICK_REVIEW_STATE == running ]]; then verbs[7]=-; fi
+                if ! pick_inplace_review || [[ $PICK_REVIEW_STATE == running ]]; then verbs[17]=-; fi
                 verbs[8]=submit
                 if [[ ${help[9]} != off ]]; then
                     [[ ${help[8]} == off ]] && help[8]=${help[9]} || help[8]="${help[8]}/${help[9]}"
                     help[9]=off
                 fi
             fi
+        else
+            verbs[12]=open
         fi
     fi
     if ((PICK_REVIEW_FOCUS)); then
         move=scroll
-        verbs=(up down prev next - - - - - - - - - - - back)
+        verbs=(up down prev next - - - - - - - - - - - back - -)
         if pick_at_side_submit; then
-            [[ ${help[6]} == off ]] || verbs[6]=back
+            [[ ${help[16]} == off ]] || verbs[16]=back
             if [[ ${help[15]} == off ]]; then help[15]=Esc; else help[15]="Esc/${help[15]}"; fi
         fi
     fi
@@ -95,13 +109,18 @@ pick_hint() {
     fi
     if [[ ${verbs[4]} != - && ${help[4]} != off && ${help[5]} != off ]]; then
         verbs[4]=-
-        verbs[5]=prev/next
+        verbs[5]=group
         help[5]="${help[4]} ${help[5]}"
     fi
     if [[ ${verbs[6]} != - && ${help[6]} != off && ${help[7]} != off ]]; then
         verbs[6]=-
         verbs[7]=$turn
         help[7]="${help[6]} ${help[7]}"
+    fi
+    if [[ ${verbs[16]} == prev && ${verbs[17]} == next && ${help[16]} != off && ${help[17]} != off ]]; then
+        verbs[16]=-
+        verbs[17]=$lr
+        help[17]="${help[16]} ${help[17]}"
     fi
     if ((PICK_SEARCH_ENABLED && !PICK_CONFIRMING)); then
         pick_search_nearest
@@ -203,6 +222,8 @@ pick_decode_key() {
             '[C'|'OC') PICK_PRESSED=Right ;;
             '[D'|'OD') PICK_PRESSED=Left ;;
             '[Z') PICK_PRESSED=Shift+Tab ;;
+            '[5~') PICK_PRESSED=PgUp ;;
+            '[6~') PICK_PRESSED=PgDn ;;
             '[13;9u'|'[27;9;13~') PICK_PRESSED=Cmd+Enter ;;
             $'\n'|$'\r') PICK_PRESSED=Option+Enter ;;
             *) PICK_PRESSED= ;;
@@ -227,7 +248,7 @@ pick_bind_keys() {
     for key in "$@"; do
         [[ $key != ' ' ]] || key=Space
         case $key in
-            Up|Down|Left|Right|Space|Enter|Esc|Tab|Shift+Tab|Backspace|Cmd+Enter|Option+Enter|[[:graph:]]) ;;
+            Up|Down|Left|Right|PgUp|PgDn|Space|Enter|Esc|Tab|Shift+Tab|Backspace|Cmd+Enter|Option+Enter|[[:graph:]]) ;;
             *) pick_err "invalid key token '$key' for $action"; return 1 ;;
         esac
         found=0
@@ -287,6 +308,15 @@ pick_prepare_keys() {
     else pick_bind_keys back "${PICK_KEYS_BACK[@]}" || return 1; fi
     pick_bind_keys cancel "${PICK_KEYS_CANCEL[@]}" || return 1
     pick_bind_keys leave "${PICK_KEYS_LEAVE[@]}" || return 1
+    # Left and right move between tabs and columns, and choose on the
+    # separate confirmation.
+    if [[ $PICK_MODE == choices && $PICK_ALONE == 0 || ${PICK_TABS:-0} == 1 ]] || pick_left_root; then
+        pick_bind_keys left "${PICK_KEYS_LEFT[@]}" || return 1
+        pick_bind_keys right "${PICK_KEYS_RIGHT[@]}" || return 1
+    else
+        pick_bind_keys left
+        pick_bind_keys right
+    fi
 }
 
 pick_key_action() {

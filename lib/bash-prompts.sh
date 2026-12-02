@@ -40,6 +40,11 @@
 #     Otherwise, a legacy list of root tab or sub-tab IDs that hold columns.
 #   PICK_LEFTTABS_FRAME 1 also frames a root side container, with PICK_PROMPT
 #     on the top border.
+#   PICK_BACK       1 when the caller has a previous prompt: Cancel returns 3,
+#     as Back does, instead of 1.
+#   PICK_NUMBERS    1 numbers the rows of pick_select, pick_multiselect, and
+#     pick_dependencies; a digit moves to its row and chooses it in
+#     pick_select.
 #   PICK_TAB        input: a group ID on the path to a page, opening its first
 #     page if no entry is remembered. Unknown IDs start at the first page.
 #     Output: the active page's group ID.
@@ -124,6 +129,9 @@
 #   turning a prerequisite off uses PICK_WHILE_OFF if set, else turns the row off.
 #   A key that two rows share is refused on submission.
 # pick_keybinding: one key combination in PICK_VALUE, with the same statuses.
+# pick_leave [title [stay [leave]]]: asks whether to leave and lose what
+#   changed, starting on Stay. Esc and the Cancel keys leave. Returns 0 to
+#   leave, 1 to stay, and 2 without a terminal.
 # pick_run: dependency-aware selection, starting with nothing checked.
 #   Live closure, dependency-mode deselection, retained auto choices, and
 #   nonempty submission.
@@ -147,37 +155,39 @@
 #
 # Optional keys (arrays; assign after sourcing, each replaces its action's keys):
 #   PICK_KEYS_UP=(Up k)          PICK_KEYS_DOWN=(Down j)
-#   PICK_KEYS_PREV_GROUP=()      PICK_KEYS_NEXT_GROUP=()
+#   PICK_KEYS_PREV_GROUP=(PgUp)  PICK_KEYS_NEXT_GROUP=(PgDn)
 #   PICK_KEYS_PREV_TAB=('[')     PICK_KEYS_NEXT_TAB=(']')
-#   PICK_KEYS_PREV_VALUE=(Left h) PICK_KEYS_NEXT_VALUE=(Right l)
-#   PICK_KEYS_TOGGLE=(Space)     PICK_KEYS_EDIT=()
+#   PICK_KEYS_LEFT=(Left h)      PICK_KEYS_RIGHT=(Right l)
+#   PICK_KEYS_PREV_VALUE=()      PICK_KEYS_NEXT_VALUE=()
+#   PICK_KEYS_TOGGLE=(Space)     PICK_KEYS_EDIT=(e)
 #   PICK_KEYS_ALL=(a)            PICK_KEYS_CLEAR=(n)
 #   PICK_KEYS_SUBMIT=(Enter)     PICK_KEYS_CANCEL=(q Q Esc)
 #   PICK_KEYS_BACK=()            PICK_KEYS_LEAVE=(Backspace)
 #   PICK_KEYS_SEARCH=('/')      active only with a search box on the path
 # Elements are a single printable ASCII character or one of:
-#   Up Down Left Right Space Enter Esc Tab Shift+Tab Backspace Cmd+Enter
-#   Option+Enter. A terminal sends Cmd+Enter only when it is set to.
+#   Up Down Left Right PgUp PgDn Space Enter Esc Tab Shift+Tab Backspace
+#   Cmd+Enter Option+Enter. A terminal sends Cmd+Enter only when it is set to.
 # Empty arrays disable an action. A key may belong to only one action.
 # Leave goes out one level in a layout or returns from submit review.
-# Esc still goes out one level in a layout before its binding is considered.
+# Esc and the Cancel keys go out one level in a layout before Cancel applies.
 # Prev/next group focus the first focusable item of the adjacent group at
 # PICK_GROUP_JUMP_DEPTH; an item above that depth moves to the nearest group
-# in that direction. Ctrl-C remains a terminal signal. The map is read on
-# each interactive call.
+# in that direction. Without such a group they move a page of rows. Ctrl-C
+# remains a terminal signal. The map is read on each interactive call.
 # PICK_WRAP_NAVIGATION applies to item up/down actions, including
 # configured aliases (default 1). Down from the last row wraps to the
 # first, and Up from the first wraps to the last; 0 retains bounded
 # movement.
-# Prev/next value and Toggle move a value row through its values. Edit runs its
-# edit function, and on other rows does what Toggle does; without Edit keys
-# Toggle edits. Both run an action on a submit entry. In a tab bar the
-# prev/next value keys switch entries; Down, Toggle, and Edit go one level
-# in, and Up goes out. In a left column Up/Down switch entries, next value,
-# Toggle, and Edit go in, and Up from the first entry reaches its parent.
-# Up from the first row focuses the innermost tab bar; prev value from rows
-# focuses their left column instead, when that is the innermost container.
-# Esc goes out a level or follows its binding at the top. Prev/next tab steps
+# Toggle and Prev/next value move a value row through its values. Edit runs
+# its edit function, and on other rows does what Toggle does; without Edit
+# keys Toggle edits. Both run an action on a submit entry. In a tab bar
+# Left/Right switch entries, from the rows of its page too; Down, Toggle,
+# Edit, and Submit go one level in, and Up goes out. In a left column Up/Down
+# switch entries, Right, Toggle, Edit, and Submit go in, and Up from the
+# first entry or Left reaches its parent. Up from the first row focuses the
+# innermost tab bar; Left from rows focuses their left column instead, when
+# that is the innermost container. Esc and the Cancel keys go out a level,
+# or cancel at the top, returning 3 with PICK_BACK. Prev/next tab steps
 # through root entries in order, expanding tabs at any depth; each side
 # container below the root is one step and reopens at its remembered entry.
 # All and Clear bindings apply only to multiselect and dependencies; tab
@@ -208,6 +218,8 @@ PICK_FILTER_TEXT=()
 PICK_MAX_GROUP_DEPTH=8
 PICK_GROUP_JUMP_DEPTH=1
 PICK_WRAP_NAVIGATION=1
+PICK_BACK=0
+PICK_NUMBERS=0
 PICK_GROUP_TAIL=()
 PICK_TABS=0
 PICK_TAB=
@@ -418,14 +430,16 @@ PICK_JUMP_DEPTH=1
 PICK_REFGROUP=-1
 PICK_KEYS_UP=(Up k)
 PICK_KEYS_DOWN=(Down j)
-PICK_KEYS_PREV_GROUP=()
-PICK_KEYS_NEXT_GROUP=()
+PICK_KEYS_PREV_GROUP=(PgUp)
+PICK_KEYS_NEXT_GROUP=(PgDn)
 PICK_KEYS_PREV_TAB=('[')
 PICK_KEYS_NEXT_TAB=(']')
-PICK_KEYS_PREV_VALUE=(Left h)
-PICK_KEYS_NEXT_VALUE=(Right l)
+PICK_KEYS_LEFT=(Left h)
+PICK_KEYS_RIGHT=(Right l)
+PICK_KEYS_PREV_VALUE=()
+PICK_KEYS_NEXT_VALUE=()
 PICK_KEYS_TOGGLE=(Space)
-PICK_KEYS_EDIT=()
+PICK_KEYS_EDIT=(e)
 PICK_KEYS_ALL=(a)
 PICK_KEYS_CLEAR=(n)
 PICK_KEYS_SUBMIT=(Enter)
