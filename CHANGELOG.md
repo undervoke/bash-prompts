@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.23.2 - 2026-12-02
+
+- A `[` or `]` step from the rows to a page beside a side column focuses that column.
+- `pick_keybinding` accepts Home, End, Page Up, and Page Down without a modifier, as it does `f1`-`f20`.
+
 ## 0.23.1 - 2026-12-02
 
 - `pick_leave` answers with keys of its own and ignores the caller's rows, values, columns, and key bindings, so Enter answers it after a prompt that binds Enter to Toggle.
