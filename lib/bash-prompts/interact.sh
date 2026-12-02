@@ -254,14 +254,21 @@ pick_choices() {
 }
 
 pick_leave() {
-    # $1 = title, $2 = stay label, $3 = leave label. The caller's rows,
-    # groups, and layout stay untouched.
-    local PICK_PROMPT=${1:-Leave without submitting?} PICK_VALUE=stay PICK_BACK=0 PICK_NUMBERS=1 rc=0
+    # $1 = title, $2 = stay label, $3 = leave label. The question has keys of
+    # its own, as teakit's does, so a caller that rebinds Enter can still
+    # answer it; the caller's rows, layout, values, and keys stay untouched.
+    local PICK_PROMPT=${1:-Leave without submitting?} PICK_VALUE=stay PICK_BACK=0 PICK_NUMBERS=1 PICK_LEAVING=1 rc=0
     local PICK_TABS=0 PICK_LEFTTABS=0 PICK_LEFTTABS_FRAME=0 PICK_TAB= PICK_SUBMIT_TAB= PICK_CONFIRM_PROMPT= PICK_ROOT_SEARCH=
     local -a PICK_ID=(stay leave) PICK_LABEL=("${2:-Stay}" "${3:-Leave}")
     local -a PICK_NOTE=() PICK_GROUP=() PICK_GROUP_ID=() PICK_GROUP_LABEL=() PICK_GROUP_PARENT=() PICK_GROUP_LAYOUT=() PICK_GROUP_TAIL=()
     local -a PICK_GROUP_SEARCH=() PICK_FILTER_TEXT=() PICK_SUBTABS=() PICK_SEPARATOR_BEFORE=() PICK_SEPARATOR_LABEL=()
-    local -a PICK_DEPS=() PICK_VALID=() PICK_DISABLED=() PICK_FOCUSABLE=()
+    local -a PICK_DEPS=() PICK_VALID=() PICK_DISABLED=() PICK_FOCUSABLE=() PICK_LINK=() PICK_EDIT=()
+    local -a PICK_VALUES=() PICK_CURRENT=() PICK_CHOICE=() PICK_OFF=() PICK_WHILE_OFF=() PICK_RESULT=()
+    local -a PICK_COLUMNS=() PICK_COLUMN_ALIGN=() PICK_GROUP_COLUMNS=() PICK_HEADS=() PICK_CELLS=() PICK_FORMAT=() PICK_LABEL_STYLE=()
+    local -a PICK_KEYS_UP=(Up k) PICK_KEYS_DOWN=(Down j) PICK_KEYS_SUBMIT=(Enter) PICK_KEYS_CANCEL=(q Q Esc)
+    local -a PICK_KEYS_PREV_GROUP=() PICK_KEYS_NEXT_GROUP=() PICK_KEYS_PREV_TAB=() PICK_KEYS_NEXT_TAB=() PICK_KEYS_LEFT=() PICK_KEYS_RIGHT=()
+    local -a PICK_KEYS_PREV_VALUE=() PICK_KEYS_NEXT_VALUE=() PICK_KEYS_TOGGLE=() PICK_KEYS_EDIT=() PICK_KEYS_ALL=() PICK_KEYS_CLEAR=()
+    local -a PICK_KEYS_BACK=() PICK_KEYS_LEAVE=() PICK_KEYS_SEARCH=()
     pick_select || rc=$?
     case $rc in
         0) [[ $PICK_VALUE == leave ]] ;;

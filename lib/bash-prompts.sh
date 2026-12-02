@@ -130,8 +130,9 @@
 #   A key that two rows share is refused on submission.
 # pick_keybinding: one key combination in PICK_VALUE, with the same statuses.
 # pick_leave [title [stay [leave]]]: asks whether to leave and lose what
-#   changed, starting on Stay. Esc and the Cancel keys leave. Returns 0 to
-#   leave, 1 to stay, and 2 without a terminal.
+#   changed, starting on Stay. Its keys are its own: Up/k, Down/j, Enter, 1
+#   and 2, and Esc, q, and Q, which leave. Returns 0 to leave, 1 to stay,
+#   and 2 without a terminal.
 # pick_run: dependency-aware selection, starting with nothing checked.
 #   Live closure, dependency-mode deselection, retained auto choices, and
 #   nonempty submission.

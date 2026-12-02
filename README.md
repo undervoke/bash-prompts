@@ -828,9 +828,10 @@ ambiguous-width characters as wide can still wrap those rows.
 
 - `pick_leave [title [stay [leave]]]` asks whether to leave and lose what
   changed, as a caller does when Cancel ends its first prompt with changes to
-  lose. It starts on Stay, so Enter stays; Esc and the Cancel keys leave, and
-  `1` and `2` choose. It returns `0` to leave, `1` to stay, and `2` without a
-  terminal. The title defaults to `Leave without submitting?`.
+  lose. It starts on Stay, so Enter stays; Esc, `q`, and `Q` leave, and `1`
+  and `2` choose. These keys are its own, whatever the caller binds, and
+  Up/k and Down/j move. It returns `0` to leave, `1` to stay, and `2` without
+  a terminal. The title defaults to `Leave without submitting?`.
 - `pick_find_id <id>` / `pick_find_label <label>` print the first matching
   index, or `-1` if absent. Labels need not be unique; IDs are unique.
 - `pick_selected_indices` fills `PICK_SELECTED_INDICES` with the indices of

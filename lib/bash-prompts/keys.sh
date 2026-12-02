@@ -39,6 +39,7 @@ pick_hint() {
         fi
     else verbs=(up down prev next prev next - - toggle - all none submit back cancel - - -); fi
     [[ ${PICK_BACK:-0} != 1 ]] || verbs[14]=back
+    [[ -z ${PICK_LEAVING:-} ]] || verbs[14]=leave
     # Without groups the group keys only move a page, which goes unnamed.
     if [[ ${verbs[5]} != - ]] && ((!PICK_CONFIRMING)) && ! pick_page_grouped; then verbs[4]=-; verbs[5]=-; fi
     if ((depth && level != 1 && !PICK_CONFIRMING)); then
