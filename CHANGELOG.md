@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.23.1 - 2026-12-02
+
+- `pick_leave` answers with keys of its own and ignores the caller's rows, values, columns, and key bindings, so Enter answers it after a prompt that binds Enter to Toggle.
+
 ## 0.23.0 - 2026-12-02
 
 Keys now follow the same rules as teakit 0.12.0.
