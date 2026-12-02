@@ -5,8 +5,8 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P) || exit 1
 # Examples show either an input element or a layout that holds them.
 kinds=(inputs layouts)
 kind_labels=('Input elements' 'Layouts and containers')
-names=(select checkbox dependencies lock choices keybinding keys subtabs lefttabs embedded nested separators wizard screen containers)
-groups=(inputs inputs inputs inputs inputs inputs inputs layouts layouts layouts layouts layouts layouts layouts layouts)
+names=(select checkbox dependencies lock choices keybinding keys tabs subtabs lefttabs embedded nested separators wizard screen containers)
+groups=(inputs inputs inputs inputs inputs inputs inputs layouts layouts layouts layouts layouts layouts layouts layouts layouts)
 descriptions=(
     'Choose one item from grouped options'
     'Check several items, some preselected, with notes'
@@ -15,6 +15,7 @@ descriptions=(
     'One value per row, in tabs'
     'A key per action, in columns, and one key on its own'
     'The same checklist with remapped keys'
+    'Tabs with the default keys'
     'Tabs that hold sub-tabs'
     'Tabs in a left column, with a key that sets the others'
     'Left tabs inside a sub-tab, beside ordinary tabs'
@@ -38,13 +39,13 @@ list_examples() {
 }
 
 usage() {
-    printf 'Usage: %s [select|checkbox|dependencies|lock|choices|keybinding|keys|subtabs|lefttabs|embedded|nested|separators|wizard|screen|containers|--list]\n' "$0"
+    printf 'Usage: %s [select|checkbox|dependencies|lock|choices|keybinding|keys|tabs|subtabs|lefttabs|embedded|nested|separators|wizard|screen|containers|--list]\n' "$0"
 }
 
 run_example() {
     case $1 in
         lock) /bin/bash "$ROOT/examples/dependencies.sh" lock ;;
-        select|checkbox|dependencies|choices|keybinding|keys|subtabs|lefttabs|embedded|nested|separators|wizard|screen|containers)
+        select|checkbox|dependencies|choices|keybinding|keys|tabs|subtabs|lefttabs|embedded|nested|separators|wizard|screen|containers)
             /bin/bash "$ROOT/examples/$1.sh"
             ;;
         *) printf 'Unknown example: %s\n' "$1" >&2; usage >&2; return 2 ;;

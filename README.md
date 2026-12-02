@@ -878,6 +878,7 @@ Use a name to run an example directly and return its exit status:
 ./demo choices
 ./demo keybinding
 ./demo keys
+./demo tabs
 ./demo subtabs
 ./demo lefttabs
 ./demo embedded
@@ -896,7 +897,8 @@ repeated labels with distinct IDs, and notes. `dependencies` shows
 transitive automatic selection and cascading deselection, then prints each
 selected ID as direct or auto with the selected IDs that require it; `lock`
 shows the alternative locking behavior. `choices` shows value rows in tabs,
-with rows that turn off with what they require and a submit tab with a diff; `subtabs` shows a tab
+with rows that turn off with what they require and a submit tab with a diff; `tabs` keeps the
+default keys; `subtabs` shows a tab
 whose sub-tabs share that frame, with headers inside a sub-tab; `lefttabs` shows
 tabs in a left column with a submit item, where a unified key sets the key of
 every application that is not locked, labels warn where they differ, and a
