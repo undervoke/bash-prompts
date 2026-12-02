@@ -620,10 +620,10 @@ an ANSI keyboard, so a key does not depend on the input source: `a`-`z`, `0`-`9`
 Globe key. It is shown with the symbols of macOS, `🌐⌃⌥⇧⌘` and the key.
 
 A key needs Control, Option, Command, or Globe so that it does not type a
-character; `f1`-`f20` stand alone. Globe does not count for keys macOS marks with
-it anyway, such as the arrows. macOS turns Globe with an arrow, Delete, or Return
-into Home, End, Page Up, Page Down, Forward Delete, or keypad Enter, and those are
-the keys entered.
+character; `f1`-`f20`, `home`, `end`, `pageup`, and `pagedown` stand alone.
+Globe does not count for keys macOS marks with it anyway, such as the arrows.
+macOS turns Globe with an arrow, Delete, or Return into Home, End, Page Up,
+Page Down, Forward Delete, or keypad Enter, and those are the keys entered.
 
 ### Keys in value rows
 

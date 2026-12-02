@@ -280,6 +280,8 @@ pick_keybinding_usable() {
     PICK_KEYBINDING_MESSAGE=
     case $PICK_KEYBINDING_VALUE in
         *ctrl+*|*option+*|*cmd+*|f[1-9]|f1[0-9]|f20|shift+f[1-9]|shift+f1[0-9]|shift+f20) ;;
+        # Keys that move by page or to an end type nothing, so they stand alone.
+        home|end|pageup|pagedown) ;;
         *)
             if pick_key_has_globe "$PICK_KEYBINDING_KEY"; then
                 PICK_KEYBINDING_MESSAGE='Hold Control, Option, or Command with this key.'
