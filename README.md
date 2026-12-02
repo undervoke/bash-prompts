@@ -409,7 +409,8 @@ Backspace go out one level. At the top, Cancel applies and Backspace does
 nothing by default. `[` and `]`
 step through the root entries in order, expanding tabs at any depth. Each
 side container below the root is one step and reopens at
-its remembered entry.
+its remembered entry. A step taken from the rows to a page beside a side
+column focuses that column.
 
 The first tab frame on a path is heavy; deeper ones are light. When space is
 short, side columns fall back to bars from the inside out, then the tab

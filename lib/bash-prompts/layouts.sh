@@ -291,11 +291,17 @@ pick_switch_page() {
     at=${PICK_NAV_UNIT[page]:-0}
     if [[ -z ${PICK_SEARCH_COUNT[0]+set} ]]; then
         pick_open_entry "${PICK_NAV_GROUPS[(at + $1 + n) % n]}"
-        return
+    else
+        for ((k=0; k<n; k++)); do
+            at=$(((at + $1 + n) % n))
+            if pick_search_nav_destination "$at"; then pick_show_page "$PICK_SEARCH_DEST"; break; fi
+        done
     fi
-    for ((k=0; k<n; k++)); do
-        at=$(((at + $1 + n) % n))
-        if pick_search_nav_destination "$at"; then pick_show_page "$PICK_SEARCH_DEST"; break; fi
+    # Focus that stays on the rows moves to the innermost side column on
+    # the path, so a page beside a column opens at its left edge.
+    ((!PICK_LAYOUT_FOCUS && PICK_ROOT != page)) || return 0
+    for ((k=${#PICK_PATH[@]}; k>0; k--)); do
+        if [[ ${PICK_LAYOUT_KIND[${PICK_PATH[k - 1]}]} == side ]]; then PICK_LAYOUT_FOCUS=$k; break; fi
     done
 }
 
