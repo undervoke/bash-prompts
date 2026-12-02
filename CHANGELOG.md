@@ -2,6 +2,20 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.23.0 - 2026-12-02
+
+Keys now follow the same rules as teakit 0.12.0.
+
+- Esc and the Cancel keys go out one level in a layout and cancel only at the top. With `PICK_BACK=1`, Cancel returns `3` as Back does, so a caller's later prompts go back on Esc and `q`.
+- `pick_leave` asks whether to leave and lose what changed.
+- PgUp and PgDn jump between groups by default, and move a page where there is no group to jump to.
+- `PICK_KEYS_LEFT` and `PICK_KEYS_RIGHT`, Left/h and Right/l, switch tabs from the rows as from the tab bar, and go out of and into a left column. They no longer change values: Prev/next value is unbound by default.
+- Enter on a tab bar goes in instead of submitting.
+- Edit is `e` by default, so Space moves an edit row through its values and `e` runs its edit function. `e` also enters another key in `pick_keybinding`.
+- `PICK_NUMBERS=1` numbers the rows; a digit moves to its row, and chooses it in `pick_select`.
+
+To update, replace a Shift+Tab Back binding with `PICK_BACK=1`, and drop group-jump bindings to Left/Right or rebind them. A caller that relied on Space or Enter to edit a row sets `PICK_KEYS_EDIT` to that key.
+
 ## 0.22.0 - 2026-12-01
 
 - `PICK_LINK` makes a row a link: Toggle and Edit open the page of the row it names and focus that row.
