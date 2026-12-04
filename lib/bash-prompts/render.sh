@@ -319,13 +319,10 @@ pick_page_frame() {
 
 pick_row_menu_frame() {
     # $1 = indent that aligns the menu with the focused row's label. Draws
-    # PICK_ROW_MENU as buttons, boxed when the planned rows and width allow.
+    # PICK_ROW_MENU as buttons, boxed when the planned rows allow.
     local indent=$1 rule
-    PICK_ROW=
-    PICK_ROW_SPANS=
-    pick_buttons "$PICK_ROW_MENU_AT" "${PICK_ROW_MENU[@]}"
-    pick_clip "$PICK_ROW" 9999
-    if ((menu < 3 || ${#indent} + PICK_WIDTH + 3 > inner)); then
+    if ((menu < 3)) || ! pick_row_menu_fit "$((inner - ${#indent} - 3))"; then
+        pick_row_menu_fit "$((inner - ${#indent}))"
         pick_shift_spans "${#indent}"
         pick_frame_row "$indent$PICK_ROW" '' "$PICK_ROW_SPANS"
         return 0
@@ -336,6 +333,25 @@ pick_row_menu_frame() {
     pick_frame_row "$indent$PICK_BOX_TL$rule$PICK_BOX_TR"
     pick_frame_row "$indent$PICK_BOX_V $PICK_ROW$PICK_BOX_V" '' "$PICK_ROW_SPANS"
     pick_frame_row "$indent$PICK_BOX_BL$rule$PICK_BOX_BR"
+}
+
+pick_row_menu_fit() {
+    # $1 = cells; sets PICK_ROW, PICK_ROW_SPANS, and PICK_WIDTH to the buttons
+    # from the first one on that fit with the current one, as < and > mark the
+    # ones left out. Fails when the current one does not fit at all.
+    local room=$1 first last n=${#PICK_ROW_MENU[@]} at=$PICK_ROW_MENU_AT
+    for ((first=0; first<=at; first++)); do
+        for ((last=n - 1; last>=at; last--)); do
+            PICK_ROW=
+            PICK_ROW_SPANS=
+            pick_buttons "$((at - first))" "${PICK_ROW_MENU[@]:first:last - first + 1}"
+            ((last == n - 1)) || PICK_ROW="$PICK_ROW>"
+            if ((first)); then PICK_ROW="<$PICK_ROW"; pick_shift_spans 1; fi
+            pick_clip "$PICK_ROW" 9999
+            ((PICK_WIDTH > room)) || return 0
+        done
+    done
+    return 1
 }
 
 pick_shift_spans() {
