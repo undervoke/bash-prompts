@@ -95,8 +95,9 @@ pick_layout_children() {
 
 pick_layout_submit() {
     # Reserves the last entry of the root container for submission. In
-    # tabs its two action rows take the indices after the real items.
-    local g i n=${#PICK_LABEL[@]}
+    # tabs its action rows take the indices after the real items.
+    local g i n=${#PICK_LABEL[@]} count=${#PICK_SUBMIT_ACTIONS[@]}
+    ((count)) || count=2
     [[ $PICK_MODE == choices && -n ${PICK_SUBMIT_TAB-} ]] || return 0
     pick_group_index "$PICK_SUBMIT_TAB" 1
     g=$PICK_GROUP_INDEX
@@ -107,7 +108,7 @@ pick_layout_submit() {
     PICK_SUBMIT_GROUP=$g
     PICK_LAYOUT_KIND[g]=
     PICK_GCHILDREN[g]=
-    for ((i=n; i<n+2; i++)); do
+    for ((i=n; i<n+count; i++)); do
         PICK_IGROUP[i]=$g
         [[ ${PICK_LAYOUT_KIND[0]} != tabs ]] || PICK_ITEM_PAGE[i]=$g
     done

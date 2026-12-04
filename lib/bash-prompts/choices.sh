@@ -227,7 +227,8 @@ pick_page_action() {
     pick_on_submit_page || return 0
     case $PICK_KEY_ACTION in
         toggle|edit)
-            if ((PICK_CURSOR == 0)); then PICK_KEY_ACTION=submit
+            PICK_SUBMIT_CHOSEN=$PICK_CURSOR
+            if pick_submit_action "$PICK_CURSOR"; then PICK_KEY_ACTION=submit
             else PICK_KEY_ACTION=cancel; fi
             ;;
         prev_value|next_value) PICK_KEY_ACTION= ;;

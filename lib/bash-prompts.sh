@@ -85,6 +85,11 @@
 #     again. Its own changes do not run it again.
 #   PICK_SUBMIT_TAB empty root group shown as the last entry: a tab with
 #     Submit and Cancel rows, or a side item that submits on Toggle or Edit.
+#   PICK_SUBMIT_ACTIONS labels of the submit tab's rows, in order, in place of
+#     Submit and Cancel; read at each draw. PICK_SUBMIT_CANCEL[k]=1 makes row
+#     k act as Cancel, the others act as Submit.
+#   PICK_SUBMIT_CHOSEN output: the position of the submit tab's row that ended
+#     the picker, or -1 when a key or signal ended it.
 #   PICK_CONFIRM_PROMPT title for the list of all changed rows. On a submit
 #     tab the list shows in place and Submit submits directly; without a tab
 #     it opens a separate confirmation. Empty submits without a list.
@@ -242,6 +247,9 @@ PICK_SUBTABS=()
 PICK_LEFTTABS=()
 PICK_LEFTTABS_FRAME=0
 PICK_SUBMIT_TAB=
+PICK_SUBMIT_ACTIONS=()
+PICK_SUBMIT_CANCEL=()
+PICK_SUBMIT_CHOSEN=-1
 PICK_CONFIRM_PROMPT=
 PICK_REVIEW=
 PICK_REVIEW_START=

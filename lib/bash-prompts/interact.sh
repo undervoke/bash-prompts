@@ -58,6 +58,7 @@ pick_interact() {
     PICK_MSG=
     PICK_FIELD=
     PICK_CONFIRMING=0
+    PICK_SUBMIT_CHOSEN=-1
     PICK_NO_WINDOW=0
     PICK_GOT_SIGNAL=
     PICK_PREV_COUNT=0
@@ -120,6 +121,7 @@ pick_interact() {
             pending=0
             pick_confirm_action
         else
+            PICK_SUBMIT_CHOSEN=-1
             if pick_inplace_review && pick_at_submit_entry && pick_review_action; then
                 pending=0
             else
@@ -264,7 +266,7 @@ pick_leave() {
     # $1 = title, $2 = stay label, $3 = leave label. The question has keys of
     # its own, as teakit's does, so a caller that rebinds Enter can still
     # answer it; the caller's rows, layout, values, and keys stay untouched.
-    local PICK_PROMPT=${1:-Leave without submitting?} PICK_VALUE=stay PICK_BACK=0 PICK_NUMBERS=1 PICK_LEAVING=1 rc=0
+    local PICK_PROMPT=${1:-Leave without submitting?} PICK_VALUE=stay PICK_BACK=0 PICK_NUMBERS=1 PICK_LEAVING=1 PICK_SUBMIT_CHOSEN rc=0
     local PICK_TABS=0 PICK_LEFTTABS=0 PICK_LEFTTABS_FRAME=0 PICK_TAB= PICK_SUBMIT_TAB= PICK_CONFIRM_PROMPT= PICK_ROOT_SEARCH=
     local -a PICK_ID=(stay leave) PICK_LABEL=("${2:-Stay}" "${3:-Leave}")
     local -a PICK_NOTE=() PICK_GROUP=() PICK_GROUP_ID=() PICK_GROUP_LABEL=() PICK_GROUP_PARENT=() PICK_GROUP_LAYOUT=() PICK_GROUP_TAIL=()

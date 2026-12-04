@@ -481,9 +481,9 @@ after every return, including Cancel, so the caller can store it as a view
 preference. A new favorite is appended and a removed one is taken out; other
 IDs, including those that name no left tab of such a column, stay as given.
 Favorites change no values. Search still matches a favorite by its section's
-label, and Prev/next tab still steps over the container as one entry. A container with no remembered entry opens
-at its first favorite, as the first entry shown, also when `PICK_TAB` names
-it.
+label, and Prev/next tab still steps over the container as one entry. A
+container with no remembered entry opens at its first favorite, as the first
+entry shown, also when `PICK_TAB` names it.
 
 ## Value rows
 
@@ -553,6 +553,32 @@ PICK_KEYS_SUBMIT=()
 
 The empty Submit binding leaves Enter for Toggle. A separate Submit shortcut
 first takes you to the preview if you're on another tab.
+
+`PICK_SUBMIT_ACTIONS` replaces Submit and Cancel with its labels, in its order.
+Each acts as Submit, waiting for the review and refused with it, unless
+`PICK_SUBMIT_CANCEL` holds 1 at its index, which makes it act as Cancel. The
+Submit shortcut opens the tab at its first action. On return,
+`PICK_SUBMIT_CHOSEN` holds the position of the action that ended the picker,
+or -1 when a key or signal did, so two actions that both submit can be told
+apart. Their number is fixed when the picker opens, but labels are read at
+every draw, so `PICK_ON_CHANGE` may change them:
+
+```bash
+PICK_SUBMIT_ACTIONS=('Save' 'Save and quit' 'Quit')
+PICK_SUBMIT_CANCEL=([2]=1)
+on_change() {
+    local i
+    PICK_SUBMIT_ACTIONS[2]='Quit'
+    for i in "${!PICK_RESULT[@]}"; do
+        [[ ${PICK_RESULT[i]} == "${PICK_CURRENT[i]}" ]] || PICK_SUBMIT_ACTIONS[2]='Discard changes and quit'
+    done
+}
+PICK_ON_CHANGE=on_change
+```
+
+After a submit, the caller can call `pick_choices` again with `PICK_CURRENT`
+set to the applied values; `PICK_TAB` still names the submit tab, so it opens
+there.
 
 On top tabs, Up from Submit enters the bottom of the diff; Up and Down scroll
 while the actions stay visible. Up at the top returns to the tab bar, and

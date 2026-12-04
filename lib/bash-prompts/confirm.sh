@@ -162,7 +162,7 @@ pick_review_wait() {
                 if pick_on_submit_page; then pick_review_cancel; return 0; fi
                 ;;
             toggle|edit)
-                if pick_on_submit_page && ((PICK_LAYOUT_FOCUS || PICK_CURSOR == 1)); then return 0; fi
+                if pick_on_submit_page && { ((PICK_LAYOUT_FOCUS)) || ! pick_submit_action "$PICK_CURSOR"; }; then return 0; fi
                 ;;
         esac
     done
@@ -197,7 +197,7 @@ pick_review_action() {
         case $PICK_PRESSED in Esc|Backspace) return 1 ;; esac
         case $action in
             submit) ;;
-            toggle|edit) ((side || PICK_LAYOUT_FOCUS || !PICK_CURSOR)) || return 1 ;;
+            toggle|edit) ((side || PICK_LAYOUT_FOCUS)) || pick_submit_action "$PICK_CURSOR" || return 1 ;;
             right) ((side)) || return 1 ;;
             down) ((!side && PICK_LAYOUT_FOCUS)) || return 1 ;;
             *) return 1 ;;
@@ -343,8 +343,8 @@ pick_review_frame() {
 }
 
 pick_submit_frame() {
-    local cols=$1 h=$2 d start=0 end=2
-    pick_review_frame "$cols" "$((h - 2))"
+    local cols=$1 h=$2 d start=0 end=${#PICK_FOCUS[@]}
+    pick_review_frame "$cols" "$((h - end))"
     if ((h == 1)); then start=$PICK_CURSOR; end=$((start + 1)); fi
     for ((d=start; d<end; d++)); do
         pick_submit_line "$d"

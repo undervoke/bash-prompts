@@ -97,7 +97,7 @@ pick_plan_height() {
         # Give the preview and actions space before optional page furniture.
         avail=$((avail - extra - outer))
         ((avail >= 0)) || return 1
-        reserve=$((bare ? 1 : 3))
+        reserve=$((bare ? 1 : ${#PICK_FOCUS[@]} + 1))
         ((avail >= reserve)) || reserve=$avail
         avail=$((avail - reserve))
     fi
@@ -768,10 +768,22 @@ pick_bar_tab() {
     cell=$((cell + cells[$1]))
 }
 
+pick_submit_action() {
+    # $1 = focus position of an action on the submit page; sets PICK_TEXT
+    # to its label and fails when it acts as Cancel.
+    if ((${#PICK_SUBMIT_ACTIONS[@]})); then
+        PICK_TEXT=${PICK_SUBMIT_ACTIONS[$1]}
+        [[ ${PICK_SUBMIT_CANCEL[$1]-} != 1 ]]
+    elif (($1 == 0)); then PICK_TEXT=Submit
+    else PICK_TEXT=Cancel; return 1; fi
+}
+
 pick_submit_line() {
-    # $1 = focus position of an action on the submit page.
-    PICK_ROW=Submit
-    (($1 == 0)) || PICK_ROW=Cancel
+    # $1 = focus position of an action on the submit page. Labels are read
+    # at each draw, so PICK_ON_CHANGE may change them.
+    local waits=0
+    if pick_submit_action "$1" && pick_submit_waits; then waits=1; fi
+    PICK_ROW=$PICK_TEXT
     PICK_ROW_STYLE=
     PICK_ROW_SPANS=
     PICK_NOTES=
@@ -779,7 +791,7 @@ pick_submit_line() {
         PICK_ROW="> $PICK_ROW"
         PICK_ROW_STYLE=$PICK_STYLE_FOCUS
     else PICK_ROW="  $PICK_ROW"; fi
-    if (($1 == 0)) && pick_submit_waits; then PICK_ROW_STYLE+=$PICK_STYLE_MUTED; fi
+    ((!waits)) || PICK_ROW_STYLE+=$PICK_STYLE_MUTED
 }
 
 pick_item_line() {
