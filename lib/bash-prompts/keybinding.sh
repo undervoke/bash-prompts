@@ -297,9 +297,11 @@ pick_keybinding_menu() {
     # $1 = row; asks below the row whether to change its keys, add one, or
     # remove one, when there is more than changing to choose. Sets
     # PICK_KEYBINDING_ACTION to change, add, or the key to remove; returns 1 on
-    # Esc. Enter changes, as Edit does on a row of one key.
-    local row=$1 k got count=0 PICK_FIELD_HINT
-    local -a actions=(change) names=(Change)
+    # Esc. Left and Right move between the choices and Enter takes one; a
+    # digit takes its choice at once. Change comes first, so Enter at once
+    # changes, as Edit does on a row of one key.
+    local row=$1 k got count=0 PICK_FIELD_HINT PICK_ROW_MENU_AT=0
+    local -a actions=(change) names=(Change) PICK_ROW_MENU
     if [[ -n ${PICK_HELD[row]-} ]]; then
         pick_keybinding_split "${PICK_HELD[row]}"
         count=${#PICK_KEYBINDING_KEYS[@]}
@@ -314,9 +316,8 @@ pick_keybinding_menu() {
     fi
     PICK_KEYBINDING_ACTION=change
     ((${#actions[@]} > 1)) || return 0
-    PICK_ROW_MENU=
-    for ((k=0; k<${#actions[@]}; k++)); do PICK_ROW_MENU="${PICK_ROW_MENU:+$PICK_ROW_MENU  }$((k + 1)) ${names[k]}"; done
-    PICK_FIELD_HINT="1-${#actions[@]} choose  Enter change  Esc cancel"
+    PICK_ROW_MENU=("${names[@]}")
+    PICK_FIELD_HINT='Left/Right move  Enter choose  Esc cancel'
     PICK_MSG=
     while true; do
         pick_render || break
@@ -325,17 +326,17 @@ pick_keybinding_menu() {
         ((got != 1)) || break
         ((got != 2)) || continue
         case $PICK_PRESSED in
-            Enter) k=1 ;;
+            Enter) k=$((PICK_ROW_MENU_AT + 1)) ;;
             Esc) break ;;
+            Left) ((PICK_ROW_MENU_AT == 0)) || PICK_ROW_MENU_AT=$((PICK_ROW_MENU_AT - 1)); continue ;;
+            Right) ((PICK_ROW_MENU_AT + 1 == ${#actions[@]})) || PICK_ROW_MENU_AT=$((PICK_ROW_MENU_AT + 1)); continue ;;
             [1-9]) k=$PICK_PRESSED ;;
             *) continue ;;
         esac
         ((k <= ${#actions[@]})) || continue
-        PICK_ROW_MENU=
         PICK_KEYBINDING_ACTION=${actions[k - 1]}
         return 0
     done
-    PICK_ROW_MENU=
     return 1
 }
 

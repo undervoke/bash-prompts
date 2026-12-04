@@ -212,9 +212,9 @@ pick_render() {
         done
         if [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then search_boxes=$((search_boxes + 1)); fi
     fi
-    # A menu for the focused row takes the rows below it: its choices, then
-    # the keys that answer it.
-    if [[ -n $PICK_ROW_MENU ]] && ((PICK_AT >= 0 && !bare && !review)); then menu_rows=2; fi
+    # A menu for the focused row takes the rows below it: its choices in a
+    # box, or on one line when the box does not fit.
+    if ((${#PICK_ROW_MENU[@]} && PICK_AT >= 0 && !bare && !review)); then menu_rows=3; fi
     pick_plan_frame "$rows" "$width"
     total=${#PICK_DKIND[@]}
     h=$((avail + 1 + menu))
@@ -313,10 +313,38 @@ pick_page_frame() {
         pick_render_row "$d"
         pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE" "$PICK_ROW_SPANS"
         ((d == $2 && menu)) || continue
-        # Nest the menu a step inside the row's label.
-        indent="${PICK_ROW%%[! ]*}    "
-        pick_frame_row "$indent$PICK_ROW_MENU"
-        ((menu < 2)) || pick_frame_row "$indent$PICK_FIELD_HINT" "$PICK_STYLE_MUTED"
+        pick_row_menu_frame "${PICK_ROW%%[! ]*}  "
+    done
+}
+
+pick_row_menu_frame() {
+    # $1 = indent that aligns the menu with the focused row's label. Draws
+    # PICK_ROW_MENU as buttons, boxed when the planned rows and width allow.
+    local indent=$1 rule
+    PICK_ROW=
+    PICK_ROW_SPANS=
+    pick_buttons "$PICK_ROW_MENU_AT" "${PICK_ROW_MENU[@]}"
+    pick_clip "$PICK_ROW" 9999
+    if ((menu < 3 || ${#indent} + PICK_WIDTH + 3 > inner)); then
+        pick_shift_spans "${#indent}"
+        pick_frame_row "$indent$PICK_ROW" '' "$PICK_ROW_SPANS"
+        return 0
+    fi
+    pick_box_rule "$((PICK_WIDTH + 1))"
+    rule=$PICK_RULE
+    pick_shift_spans "$((${#indent} + 2))"
+    pick_frame_row "$indent$PICK_BOX_TL$rule$PICK_BOX_TR"
+    pick_frame_row "$indent$PICK_BOX_V $PICK_ROW$PICK_BOX_V" '' "$PICK_ROW_SPANS"
+    pick_frame_row "$indent$PICK_BOX_BL$rule$PICK_BOX_BR"
+}
+
+pick_shift_spans() {
+    # $1 = cells put before PICK_ROW; moves the offsets in PICK_ROW_SPANS.
+    local -a spans=($PICK_ROW_SPANS)
+    local k
+    PICK_ROW_SPANS=
+    for ((k=0; k<${#spans[@]}; k+=2)); do
+        PICK_ROW_SPANS="$PICK_ROW_SPANS $((spans[k] + $1)) ${spans[k + 1]}"
     done
 }
 

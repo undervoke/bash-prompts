@@ -352,22 +352,21 @@ pick_submit_frame() {
     done
 }
 
-pick_confirm_buttons() {
-    # Sets PICK_ROW and PICK_ROW_SPANS to the two actions.
-    local k label
-    local -a labels=(Submit Back)
-    PICK_ROW=
-    PICK_ROW_SPANS=
-    for k in 0 1; do
-        label=" ${labels[k]} "
-        if ((k != PICK_CONFIRM_AT)); then PICK_ROW_SPANS="$PICK_ROW_SPANS ${#PICK_ROW} PLAIN"
+pick_buttons() {
+    # $1 = focused position, then the labels; appends them to PICK_ROW and
+    # PICK_ROW_SPANS, the focused one in reverse video or else in brackets.
+    local at=$1 k=0 label
+    shift
+    for label in "$@"; do
+        if ((k != at)); then label=" $label "; PICK_ROW_SPANS="$PICK_ROW_SPANS ${#PICK_ROW} PLAIN"
         else
-            [[ -n $PICK_STYLE_TAB ]] || label="[${labels[k]}]"
+            if [[ -n $PICK_STYLE_TAB ]]; then label=" $label "; else label="[$label]"; fi
             PICK_ROW_SPANS="$PICK_ROW_SPANS ${#PICK_ROW} TAB"
         fi
         PICK_ROW="$PICK_ROW$label"
         PICK_ROW_SPANS="$PICK_ROW_SPANS ${#PICK_ROW} PLAIN"
         PICK_ROW="$PICK_ROW "
+        k=$((k + 1))
     done
 }
 
@@ -398,7 +397,9 @@ pick_render_confirm() {
         pick_frame_row "${PICK_CONFIRM_LINE[d]}" "${PICK_CONFIRM_STYLE[d]}" "${PICK_CONFIRM_SPANS[d]}"
     done
     ((!middle)) || pick_frame_row ''
-    pick_confirm_buttons
+    PICK_ROW=
+    PICK_ROW_SPANS=
+    pick_buttons "$PICK_CONFIRM_AT" Submit Back
     pick_frame_row "$PICK_ROW" '' "$PICK_ROW_SPANS"
     ((!bottom)) || pick_frame_row ''
     for ((d=0; d<hint_rows; d++)); do pick_frame_row "${PICK_HINT[d]}" "$PICK_STYLE_MUTED"; done

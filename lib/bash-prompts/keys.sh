@@ -5,7 +5,7 @@ pick_hint() {
     # $1 = width; fills PICK_HINT with the active bindings, wrapped to width.
     # Verbs follow the PICK_KEY_HELP order set by pick_prepare_keys.
     local cols=$1 i seg line= verbs help move=move turn=value lr=tab depth=${#PICK_PATH[@]} level=$PICK_LAYOUT_FOCUS kind
-    if [[ -n $PICK_FIELD$PICK_ROW_MENU ]]; then PICK_HINT=("${PICK_FIELD_HINT:-Enter save  Esc cancel}"); return 0; fi
+    if [[ -n $PICK_FIELD ]] || ((${#PICK_ROW_MENU[@]})); then PICK_HINT=("${PICK_FIELD_HINT:-Enter save  Esc cancel}"); return 0; fi
     if ((PICK_SEARCH_EDIT >= 0)); then
         PICK_HINT=('Up back  Enter list  Down continue  Esc clear'); return 0
     fi
