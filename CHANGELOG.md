@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.27.0 - 2026-12-05
+
+- Edit on a row that may hold another key opens its choices in a box right below the row, not below the list. Left and Right move between them and Enter takes the highlighted one; digits and Esc work as before. In a narrow panel the choices scroll to keep the current one in view.
+- The README is cut to an overview; the header of `lib/bash-prompts.sh` is the reference.
+
 ## 0.26.1 - 2026-12-05
 
 - The submit tab keeps its actions when `PICK_VALID` excludes some rows. In 0.26.0 it showed too few of them, or none.
