@@ -229,8 +229,9 @@ pick_build_rows() {
     PICK_FOCUS=(); PICK_FOCUS_ROW=(); PICK_DKIND=(); PICK_DREF=(); PICK_DGROUP=()
     PICK_SEARCH_EMPTY=-1
     if pick_on_submit_page; then
-        # The action rows follow the items, as pick_layout_submit numbered them.
-        for ((k=${#PICK_LABEL[@]}; k<${#PICK_IGROUP[@]}; k++)); do PICK_FOCUS+=("$k"); done
+        # The action rows follow the items, as pick_layout_submit numbered
+        # them. Rows that are not valid leave holes in PICK_IGROUP.
+        for k in "${!PICK_IGROUP[@]}"; do ((k < ${#PICK_LABEL[@]})) || PICK_FOCUS+=("$k"); done
         [[ $PICK_MODE != choices ]] || pick_measure_values
     else
         if [[ -n ${PICK_SEARCH_COUNT[0]+set} ]] && ((!${PICK_SEARCH_COUNT[PICK_ROOT]:-0})); then
