@@ -2,6 +2,13 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.26.0 - 2026-12-04
+
+- `PICK_SUBMIT_ACTIONS` replaces the submit tab's Submit and Cancel with the caller's labels, in its order; `PICK_SUBMIT_CANCEL[k]=1` makes action `k` act as Cancel and the others act as Submit. Labels are read at every draw, so `PICK_ON_CHANGE` may change them.
+- `PICK_SUBMIT_CHOSEN` holds the position of the action that ended the picker, or `-1` when a key or signal did.
+- Favorites show in the column's own order rather than the order of `PICK_FAVORITES`; a caller may rely on which IDs it holds, not on their order.
+- `f` leaves the focus in place, on the entry that followed the moved one, or on the one before when none followed.
+
 ## 0.25.0 - 2026-12-04
 
 - `PICK_GROUP_FAVORITES[k]` heads the left column of a side container with a favorites subhead. `f`, set by `PICK_KEYS_FAVORITE` and bound only then, moves the focused left tab under it as `section - label`, or back to its place.
