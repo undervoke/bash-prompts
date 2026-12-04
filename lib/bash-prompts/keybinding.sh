@@ -294,7 +294,7 @@ pick_keybinding_edit() {
 }
 
 pick_keybinding_menu() {
-    # $1 = row; asks below the list whether to change its keys, add one, or
+    # $1 = row; asks below the row whether to change its keys, add one, or
     # remove one, when there is more than changing to choose. Sets
     # PICK_KEYBINDING_ACTION to change, add, or the key to remove; returns 1 on
     # Esc. Enter changes, as Edit does on a row of one key.
@@ -314,8 +314,8 @@ pick_keybinding_menu() {
     fi
     PICK_KEYBINDING_ACTION=change
     ((${#actions[@]} > 1)) || return 0
-    PICK_FIELD=
-    for ((k=0; k<${#actions[@]}; k++)); do PICK_FIELD="${PICK_FIELD:+$PICK_FIELD  }$((k + 1)) ${names[k]}"; done
+    PICK_ROW_MENU=
+    for ((k=0; k<${#actions[@]}; k++)); do PICK_ROW_MENU="${PICK_ROW_MENU:+$PICK_ROW_MENU  }$((k + 1)) ${names[k]}"; done
     PICK_FIELD_HINT="1-${#actions[@]} choose  Enter change  Esc cancel"
     PICK_MSG=
     while true; do
@@ -331,11 +331,11 @@ pick_keybinding_menu() {
             *) continue ;;
         esac
         ((k <= ${#actions[@]})) || continue
-        PICK_FIELD=
+        PICK_ROW_MENU=
         PICK_KEYBINDING_ACTION=${actions[k - 1]}
         return 0
     done
-    PICK_FIELD=
+    PICK_ROW_MENU=
     return 1
 }
 

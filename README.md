@@ -699,7 +699,7 @@ must not print or read standard input. Without a check any key is accepted.
 
 A row with `PICK_KEYBINDING_MAX[i]=2` holds its keys joined with ` | `, such as
 `ctrl+b | option+b`, and shows them as `⌃B, ⌥B`. Once it holds a key, Edit asks
-below the list what to do: `1` or Enter changes the keys to one new key, `Add
+below the row what to do: `1` or Enter changes the keys to one new key, `Add
 key` enters a second one, and `Remove` drops one of two; Esc leaves the row as
 it was. A key added at the default follows the default key. Each key competes
 on its own, and the check runs on the key entered.

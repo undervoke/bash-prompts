@@ -101,6 +101,9 @@ pick_plan_height() {
         ((avail >= reserve)) || reserve=$avail
         avail=$((avail - reserve))
     fi
+    menu=$menu_rows
+    ((menu <= avail)) || menu=$avail
+    avail=$((avail - menu))
     if ((avail > 0)); then show_title=1; avail=$((avail - 1)); fi
     msg_rows=${#PICK_WRAPPED[@]}
     ((msg_rows <= avail)) || msg_rows=$avail
@@ -172,7 +175,7 @@ pick_render() {
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     local rows cols width h d total drow title counter= pinned avail inner outer show_title show_columns
     local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 k frame_at=0 content
-    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end review=0
+    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end review=0 menu=0 menu_rows=0
     local -a layout_mode=() layout_width=() layout_head=() layout_top=() layout_room=() layout_indent=() layout_light=()
     local -a layout_cells=() layout_column=() layout_active_row=()
     pick_term_size
@@ -209,28 +212,34 @@ pick_render() {
         done
         if [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then search_boxes=$((search_boxes + 1)); fi
     fi
+    # A menu for the focused row takes the rows below it: its choices, then
+    # the keys that answer it.
+    if [[ -n $PICK_ROW_MENU ]] && ((PICK_AT >= 0 && !bare && !review)); then menu_rows=2; fi
     pick_plan_frame "$rows" "$width"
     total=${#PICK_DKIND[@]}
-    h=$((avail + 1))
-    ((h <= total)) || h=$total
+    h=$((avail + 1 + menu))
+    ((h <= total + menu)) || h=$((total + menu))
     PICK_VIEW_ROWS=$h
     drow=${PICK_FOCUS_ROW[PICK_CURSOR]:-0}
     ((drow < PICK_OFFSET)) && PICK_OFFSET=$drow
-    ((drow >= PICK_OFFSET + h)) && PICK_OFFSET=$((drow - h + 1))
-    ((PICK_OFFSET > total - h)) && PICK_OFFSET=$((total - h))
+    ((drow + menu >= PICK_OFFSET + h)) && PICK_OFFSET=$((drow + menu - h + 1))
+    ((PICK_OFFSET > total + menu - h)) && PICK_OFFSET=$((total + menu - h))
     ((PICK_OFFSET < 0)) && PICK_OFFSET=0
     # Moving the offset forward can expose another ancestor header. Rebuild
     # until the focus fits; the reserved item row bounds the offset by drow.
+    # The menu gives up rows first, so the focus itself always fits.
     while ((total)); do
         pick_sticky "$((h - 1))"
         pinned=${#PICK_STICKY[@]}
-        ((drow < PICK_OFFSET + h - pinned)) && break
-        PICK_OFFSET=$((drow - h + pinned + 1))
+        ((menu < h - pinned)) || menu=$((h - pinned - 1))
+        ((menu >= 0)) || menu=0
+        ((drow + menu < PICK_OFFSET + h - pinned)) && break
+        PICK_OFFSET=$((drow + menu - h + pinned + 1))
     done
     if [[ -n ${PICK_PROMPT-} ]]; then title=$PICK_PROMPT
     elif [[ $PICK_MODE == single ]]; then title='Choose one item'
     else title='Select items'; fi
-    ((bare || review || total <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
+    ((bare || review || total + menu <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
     # Shorten the prompt rather than the position it is followed by.
     pick_clip "$title" "$((width - ${#counter} - 6 * outer))"
     content=$frame_at
@@ -281,7 +290,7 @@ pick_render() {
 pick_page_frame() {
     # $1 = viewport height, $2 = focused display row. Builds the page's
     # column headers, sticky headers and rows at the planned columns.
-    local start=$PICK_OFFSET end=$((PICK_OFFSET + $1)) d g
+    local start=$PICK_OFFSET end=$((PICK_OFFSET + $1)) d g indent
     if ((show_columns)); then
         pick_column_line
         pick_frame_row "$PICK_ROW" "$PICK_STYLE_MUTED"
@@ -297,11 +306,17 @@ pick_page_frame() {
         start=$((start + 1))
         end=$((end + 1))
     fi
+    end=$((end - menu))
     ((end <= total)) || end=$total
     while ((end - 1 > $2)) && [[ ${PICK_DKIND[end - 1]} == blank || ${PICK_DKIND[end - 1]} == header ]]; do end=$((end - 1)); done
     for ((d=start; d<end; d++)); do
         pick_render_row "$d"
         pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE" "$PICK_ROW_SPANS"
+        ((d == $2 && menu)) || continue
+        # Nest the menu a step inside the row's label.
+        indent="${PICK_ROW%%[! ]*}    "
+        pick_frame_row "$indent$PICK_ROW_MENU"
+        ((menu < 2)) || pick_frame_row "$indent$PICK_FIELD_HINT" "$PICK_STYLE_MUTED"
     done
 }
 
