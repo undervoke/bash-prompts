@@ -100,9 +100,12 @@
 # Keys (pick_keybinding, and rows edited by it) additionally use:
 #   PICK_KEYBINDING_DEFAULT[i] key of a row at a fixed value that is not off.
 #   PICK_KEYBINDING_SCOPE[i] rows compete for a key within the same scope.
+#   PICK_KEYBINDING_MAX[i] keys a row may hold, 1 (default) or 2. With 2,
+#     Edit first offers to change the keys, add one, or remove one.
 #   PICK_KEYBINDING_CHECK function called with a key entered and the row index;
 #     a nonzero status refuses it. PICK_KEYBINDING_MESSAGE is its message.
 #   A key is [fn+][ctrl+][option+][shift+][cmd+]name, such as ctrl+tab.
+#   A row's keys are joined with ' | ', such as 'ctrl+b | option+b'.
 # Dependency API additionally uses:
 #   PICK_DEPS[i]    comma-separated IDs of earlier rows; tokens are trimmed.
 #   PICK_DIRECT[i]  explicit choices.
@@ -150,7 +153,8 @@
 #   in lock mode; print nothing in cascade mode.
 # pick_keybinding_parse <text> / pick_keybinding_decode <code> <flags>: set
 #   PICK_KEYBINDING_VALUE, _KEY, _CODE, _FLAGS, and _CHAR; 1 sets _ERROR.
-# pick_keybinding_format <text>: sets PICK_TEXT to the symbols of a key.
+# pick_keybinding_format <text>: sets PICK_TEXT to the symbols of a key, or
+#   of keys joined with ' | ', separated by ', '.
 # pick_split_csv <text>: fills PICK_SPLIT, trimming tokens and preserving
 #   empty tokens, including a trailing one; empty input means no tokens.
 #

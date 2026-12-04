@@ -26,6 +26,7 @@ pick_prepare_choices() {
     PICK_KEPT_TEXT=()
     PICK_HELD_AS=()
     PICK_CLASH=()
+    PICK_CLASH_KEY=()
     PICK_CELL_COUNT=0
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         PICK_DEP_ROWS[i]=
@@ -139,7 +140,7 @@ pick_keep() {
     local k
     ! pick_csv_has "$2" "${PICK_VALUES[$1]-}" || return 0
     if [[ ${PICK_EDIT[$1]} == pick_keybinding ]]; then
-        pick_keybinding_parse "$2" && pick_keybinding_usable || return 0
+        pick_keybinding_holds "$1" "$2" || return 0
     fi
     for ((k=0; k<${#PICK_KEPT_ROW[@]}; k++)); do
         [[ ${PICK_KEPT_ROW[k]} != "$1" || ${PICK_KEPT_TEXT[k]} != "$2" ]] || return 0
@@ -362,9 +363,12 @@ pick_measure_values() {
         pick_split_csv "${PICK_VALUES[i]-}"
         if [[ -n ${PICK_EDIT[i]-} ]]; then
             PICK_HEADED=1
-            # The widest key is five modifiers with Space.
+            # The widest key is five modifiers with Space; keys are separated by ', '.
             if [[ ${PICK_EDIT[i]} != pick_keybinding ]]; then pick_row_values "$i"
-            elif ((PICK_VALUE_CELLS < 11)); then PICK_VALUE_CELLS=11; fi
+            else
+                width=$((13 * ${PICK_KEYBINDING_MAX[i]:-1} - 2))
+                ((PICK_VALUE_CELLS >= width)) || PICK_VALUE_CELLS=$width
+            fi
         fi
         if pick_value_aligned; then PICK_SPLIT+=("${PICK_RESULT[i]}"); fi
         for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do

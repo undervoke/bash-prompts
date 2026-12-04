@@ -635,6 +635,7 @@ Page Down, Forward Delete, or keypad Enter, and those are the keys entered.
 |---|---|
 | `PICK_KEYBINDING_DEFAULT` | Key of a row while it stands at its default. |
 | `PICK_KEYBINDING_SCOPE` | Rows share a key only with rows of the same text; unset is one common scope. |
+| `PICK_KEYBINDING_MAX` | Keys a row may hold: `1`, the default, or `2`. |
 | `PICK_KEYBINDING_CHECK` | Function called with each key entered and the row index, which is left out on its own. |
 | `PICK_KEYBINDING_MESSAGE` | Set by the check: the reason of a refusal or a warning. |
 
@@ -642,6 +643,13 @@ The check runs in the calling shell, where it can read the other rows. It return
 `0` to accept the key and another status to refuse it; entry then continues with
 the message. A message with `0` stays below the list until the next action. It
 must not print or read standard input. Without a check any key is accepted.
+
+A row with `PICK_KEYBINDING_MAX[i]=2` holds its keys joined with ` | `, such as
+`ctrl+b | option+b`, and shows them as `⌃B, ⌥B`. Once it holds a key, Edit asks
+below the list what to do: `1` or Enter changes the keys to one new key, `Add
+key` enters a second one, and `Remove` drops one of two; Esc leaves the row as
+it was. A key added at the default follows the default key. Each key competes
+on its own, and the check runs on the key entered.
 
 A key row, and any row with a `PICK_KEYBINDING_DEFAULT`, competes for its key. A
 key held by two rows is marked at once and refused on Submit, so two rows can swap
@@ -855,7 +863,8 @@ ambiguous-width characters as wide can still wrap those rows.
   code and modifier flags, leaving Globe out for keys macOS always marks with it.
   It returns `1` for a code without a name.
 - `pick_keybinding_format <text>` sets `PICK_TEXT` to the symbols of a key, or of
-  modifiers alone; other text stays as it is.
+  modifiers alone, and of keys joined with ` | ` separated by `, `; other text
+  stays as it is.
 - `pick_split_csv <text>` fills `PICK_SPLIT` with trimmed fields, retaining
   leading, middle and trailing empty fields. Empty input yields no fields.
 - `PICK_VERSION` identifies the API version. Other `pick_*` functions and
@@ -906,7 +915,7 @@ tabs in a left column with a submit item, where a unified key sets the key of
 every application that is not locked, labels warn where they differ, and a
 locked one is red; `embedded` shows such a column inside a sub-tab, beside an
 ordinary sub-tab and tabs, with column headers of its own; `keybinding` shows a key per row
-in columns, with a check, and a key on its own. `nested` demonstrates four levels,
+in columns, with a check and a row of two keys, and a key on its own. `nested` demonstrates four levels,
 parent counts, tail ordering, separators inside and between groups, and
 PgUp/PgDn group jumps at depth 2; `separators` demonstrates dividers in a
 single-select list without groups. `containers` opens a tab bar inside a

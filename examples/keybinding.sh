@@ -1,5 +1,5 @@
 #!/bin/bash
-# A key per action in columns, with off and default, a check, and one more key.
+# A key per action in columns, with off and default, a check, a row of two keys, and one more key.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
 
@@ -23,6 +23,8 @@ PICK_VALUES=('default, off' 'default, off' 'default, off' 'off' 'default' 'defau
 PICK_OFF=(off off off off)
 PICK_CURRENT=(default default ctrl+w off default default)
 PICK_KEYBINDING_DEFAULT=(cmd+tab shift+cmd+tab ctrl+up '' cmd+o cmd+w)
+# Opening a file takes a second key.
+PICK_KEYBINDING_MAX=([4]=2)
 # The editor's keys work only in the editor, so they may repeat the system's.
 PICK_KEYBINDING_SCOPE=(system system system system editor editor)
 for ((i=0; i<${#PICK_ID[@]}; i++)); do

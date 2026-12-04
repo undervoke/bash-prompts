@@ -154,9 +154,45 @@ pick_keybinding_decode() {
     pick_key_set "$flags"
 }
 
+pick_keybinding_split() {
+    # $1 = value; fills PICK_KEYBINDING_KEYS with the keys joined in it by ' | '.
+    local rest=$1
+    PICK_KEYBINDING_KEYS=()
+    while [[ $rest == *' | '* ]]; do
+        PICK_KEYBINDING_KEYS[${#PICK_KEYBINDING_KEYS[@]}]=${rest%%' | '*}
+        rest=${rest#*' | '}
+    done
+    PICK_KEYBINDING_KEYS[${#PICK_KEYBINDING_KEYS[@]}]=$rest
+}
+
+pick_keybinding_holds() {
+    # $1 = row, $2 = value; whether the row can hold it: up to its
+    # PICK_KEYBINDING_MAX keys that can be entered, none of them twice.
+    local k j
+    pick_keybinding_split "$2"
+    ((${#PICK_KEYBINDING_KEYS[@]} <= ${PICK_KEYBINDING_MAX[$1]:-1})) || return 1
+    for ((k=0; k<${#PICK_KEYBINDING_KEYS[@]}; k++)); do
+        pick_keybinding_parse "${PICK_KEYBINDING_KEYS[k]}" && pick_keybinding_usable || return 1
+        PICK_KEYBINDING_KEYS[k]=$PICK_KEYBINDING_VALUE
+        for ((j=0; j<k; j++)); do
+            [[ ${PICK_KEYBINDING_KEYS[j]} != "$PICK_KEYBINDING_VALUE" ]] || return 1
+        done
+    done
+}
+
 pick_keybinding_format() {
-    local rest=$1 part flags=0
+    local rest=$1 part flags=0 text=
     local -a PICK_KEY
+    if [[ $rest == *' | '* ]]; then
+        while true; do
+            pick_keybinding_format "${rest%%' | '*}"
+            text="${text:+$text, }$PICK_TEXT"
+            [[ $rest == *' | '* ]] || break
+            rest=${rest#*' | '}
+        done
+        PICK_TEXT=$text
+        return 0
+    fi
     PICK_TEXT=$1
     while [[ -n $rest ]]; do
         part=${rest%%+*}
@@ -196,7 +232,7 @@ pick_keybinding_alone() {
     local -a PICK_NOTE=() PICK_GROUP=() PICK_GROUP_ID=() PICK_GROUP_LABEL=() PICK_GROUP_PARENT=() PICK_GROUP_LAYOUT=() PICK_GROUP_TAIL=()
     local -a PICK_SEPARATOR_BEFORE=() PICK_SEPARATOR_LABEL=() PICK_DEPS=() PICK_VALID=() PICK_DISABLED=() PICK_FOCUSABLE=() PICK_LINK=()
     local -a PICK_VALUES=() PICK_CURRENT=() PICK_CHOICE=() PICK_OFF=() PICK_WHILE_OFF=() PICK_RESULT=()
-    local -a PICK_COLUMNS=() PICK_CELLS=() PICK_FORMAT=() PICK_LABEL_STYLE=() PICK_KEYBINDING_DEFAULT=() PICK_KEYBINDING_SCOPE=() PICK_KEYS_EDIT=(e)
+    local -a PICK_COLUMNS=() PICK_CELLS=() PICK_FORMAT=() PICK_LABEL_STYLE=() PICK_KEYBINDING_DEFAULT=() PICK_KEYBINDING_SCOPE=() PICK_KEYBINDING_MAX=() PICK_KEYS_EDIT=(e)
     if pick_keybinding_parse "${PICK_VALUE-}" && pick_keybinding_usable; then PICK_CURRENT=("$PICK_KEYBINDING_VALUE")
     else PICK_EDIT_FIRST=1; fi
     pick_prepare_choices || return 2
@@ -206,18 +242,36 @@ pick_keybinding_alone() {
 }
 
 pick_keybinding_edit() {
-    # $1 = row; sets PICK_VALUE to the key entered for it, or to the off or
-    # default value taken instead.
-    local row=$1 title=${PICK_LABEL[$1]} k off= default=
+    # $1 = row; sets PICK_VALUE to the keys entered for it, or to the off or
+    # default value taken instead. An added key follows the ones the row holds,
+    # which PICK_KEYBINDING_KEEP carries to the entry.
+    local row=$1 title=${PICK_LABEL[$1]} k off= default= PICK_KEYBINDING_KEEP= prompt='Press the new key in the window.'
     local -a PICK_SPLIT
     ((!PICK_ALONE)) || title=$PICK_PROMPT
-    pick_split_csv "${PICK_VALUES[row]-}"
-    for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
-        if pick_csv_has "${PICK_SPLIT[k]}" "${PICK_OFF[row]-}"; then off=${off:-${PICK_SPLIT[k]}}
-        else default=${default:-${PICK_SPLIT[k]}}; fi
-    done
+    pick_keybinding_menu "$row" || return 1
+    case $PICK_KEYBINDING_ACTION in
+        change)
+            pick_split_csv "${PICK_VALUES[row]-}"
+            for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
+                if pick_csv_has "${PICK_SPLIT[k]}" "${PICK_OFF[row]-}"; then off=${off:-${PICK_SPLIT[k]}}
+                else default=${default:-${PICK_SPLIT[k]}}; fi
+            done
+            ;;
+        add)
+            PICK_KEYBINDING_KEEP=${PICK_HELD[row]}
+            prompt='Press the key to add in the window.'
+            ;;
+        *)
+            pick_keybinding_split "${PICK_HELD[row]}"
+            PICK_VALUE=
+            for k in "${PICK_KEYBINDING_KEYS[@]}"; do
+                [[ $k == "$PICK_KEYBINDING_ACTION" ]] || PICK_VALUE=${PICK_VALUE:+$PICK_VALUE | }$k
+            done
+            return 0
+            ;;
+    esac
     if pick_capture_usable; then
-        pick_message '' 'Press the new key in the window.'
+        pick_message '' "$prompt"
         pick_render || return 1
         pick_capture "$title" "$off" "$default" "$row"
         [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
@@ -230,6 +284,52 @@ pick_keybinding_edit() {
         esac
     fi
     pick_keybinding_type "$row"
+}
+
+pick_keybinding_menu() {
+    # $1 = row; asks below the list whether to change its keys, add one, or
+    # remove one, when there is more than changing to choose. Sets
+    # PICK_KEYBINDING_ACTION to change, add, or the key to remove; returns 1 on
+    # Esc. Enter changes, as Edit does on a row of one key.
+    local row=$1 k got count=0 PICK_FIELD_HINT
+    local -a actions=(change) names=(Change)
+    if [[ -n ${PICK_HELD[row]-} ]]; then
+        pick_keybinding_split "${PICK_HELD[row]}"
+        count=${#PICK_KEYBINDING_KEYS[@]}
+    fi
+    if ((count && count < ${PICK_KEYBINDING_MAX[row]:-1})); then actions+=(add); names+=('Add key'); fi
+    if ((count > 1)); then
+        for k in "${PICK_KEYBINDING_KEYS[@]}"; do
+            pick_keybinding_format "$k"
+            actions+=("$k")
+            names+=("Remove $PICK_TEXT")
+        done
+    fi
+    PICK_KEYBINDING_ACTION=change
+    ((${#actions[@]} > 1)) || return 0
+    PICK_FIELD=
+    for ((k=0; k<${#actions[@]}; k++)); do PICK_FIELD="${PICK_FIELD:+$PICK_FIELD  }$((k + 1)) ${names[k]}"; done
+    PICK_FIELD_HINT="1-${#actions[@]} choose  Enter change  Esc cancel"
+    PICK_MSG=
+    while true; do
+        pick_render || break
+        got=0
+        pick_read_key || got=$?
+        ((got != 1)) || break
+        ((got != 2)) || continue
+        case $PICK_PRESSED in
+            Enter) k=1 ;;
+            Esc) break ;;
+            [1-9]) k=$PICK_PRESSED ;;
+            *) continue ;;
+        esac
+        ((k <= ${#actions[@]})) || continue
+        PICK_FIELD=
+        PICK_KEYBINDING_ACTION=${actions[k - 1]}
+        return 0
+    done
+    PICK_FIELD=
+    return 1
 }
 
 pick_keybinding_type() {
@@ -247,7 +347,7 @@ pick_keybinding_type() {
         ((got != 2)) || continue
         case $PICK_PRESSED in
             Enter)
-                if [[ -n $text ]] && pick_csv_has "$text" "${PICK_VALUES[row]-}"; then
+                if [[ -n $text && -z $PICK_KEYBINDING_KEEP ]] && pick_csv_has "$text" "${PICK_VALUES[row]-}"; then
                     PICK_FIELD=
                     PICK_VALUE=$text
                     return 0
@@ -300,6 +400,11 @@ pick_keybinding_admit() {
     # reason or the check's warning in PICK_KEYBINDING_MESSAGE.
     local value=$PICK_KEYBINDING_VALUE rc=0
     pick_keybinding_usable || return 1
+    if [[ " | ${PICK_KEYBINDING_KEEP-} | " == *" | $value | "* ]]; then
+        pick_keybinding_format "$value"
+        PICK_KEYBINDING_MESSAGE="$PICK_TEXT is already on this row."
+        return 1
+    fi
     [[ -n ${PICK_KEYBINDING_CHECK-} ]] || return 0
     if ((PICK_ALONE)); then "$PICK_KEYBINDING_CHECK" "$value" || rc=1
     else "$PICK_KEYBINDING_CHECK" "$value" "$1" || rc=1; fi
@@ -313,45 +418,60 @@ pick_keybinding_admit() {
 }
 
 pick_keybinding_take() {
-    PICK_VALUE=$PICK_KEYBINDING_VALUE
+    PICK_VALUE=${PICK_KEYBINDING_KEEP:+$PICK_KEYBINDING_KEEP | }$PICK_KEYBINDING_VALUE
     [[ -z $PICK_KEYBINDING_MESSAGE ]] || pick_message "$PICK_STYLE_WARNING" "$PICK_KEYBINDING_MESSAGE"
 }
 
 pick_row_key() {
-    # $1 = row; sets PICK_HELD to the key in effect, and PICK_OWN to whether
-    # the row holds it itself rather than through a fixed value.
-    local value=${PICK_RESULT[$1]}
+    # $1 = row; sets PICK_HELD to the keys in effect, joined by ' | ', and
+    # PICK_OWN to whether the row holds them itself rather than through a
+    # fixed value.
+    local value=${PICK_RESULT[$1]} key
     PICK_HELD_AS[$1]=$value
     PICK_HELD[$1]=
     PICK_OWN[$1]=0
     if pick_csv_has "$value" "${PICK_VALUES[$1]-}"; then
         if pick_csv_has "$value" "${PICK_OFF[$1]-}" || ! pick_keybinding_parse "${PICK_KEYBINDING_DEFAULT[$1]-}"; then return 0; fi
         PICK_HELD[$1]=$PICK_KEYBINDING_VALUE
-    elif [[ ${PICK_EDIT[$1]-} == pick_keybinding ]] && pick_keybinding_parse "$value"; then
-        PICK_HELD[$1]=$PICK_KEYBINDING_VALUE
+    elif [[ ${PICK_EDIT[$1]-} == pick_keybinding ]]; then
+        pick_keybinding_split "$value"
+        for key in "${PICK_KEYBINDING_KEYS[@]}"; do
+            pick_keybinding_parse "$key" || { PICK_HELD[$1]=; return 0; }
+            PICK_HELD[$1]="${PICK_HELD[$1]:+${PICK_HELD[$1]} | }$PICK_KEYBINDING_VALUE"
+        done
         PICK_OWN[$1]=1
     fi
 }
 
 pick_find_clashes() {
-    # Fills PICK_CLASH with the rows that share a row's key. Rows that all
-    # hold a fixed value keep what they were given.
-    local i j tag seen=$'\n'
-    local -a tags=()
+    # Fills PICK_CLASH with the rows that share one of a row's keys, and
+    # PICK_CLASH_KEY with the first such key. Rows that all hold a fixed value
+    # keep what they were given.
+    local i j k key tag seen=$'\n'
+    local -a tags=() rows=()
     PICK_CLASH=()
+    PICK_CLASH_KEY=()
     for i in "${PICK_KEY_ROWS[@]}"; do
         [[ ${PICK_HELD_AS[i]-} == "${PICK_RESULT[i]}" && -n ${PICK_HELD_AS[i]+set} ]] || pick_row_key "$i"
         [[ -n ${PICK_HELD[i]} ]] || continue
-        tag="${PICK_HELD[i]} ${PICK_KEYBINDING_SCOPE[i]-}"
-        # Most keys are new, so the rows before are compared only on a match.
-        if [[ $seen == *$'\n'"$tag"$'\n'* ]]; then
-            for j in "${!tags[@]}"; do
-                [[ ${tags[j]} == "$tag" ]] && ((PICK_OWN[i] || PICK_OWN[j])) || continue
-                PICK_CLASH[i]="${PICK_CLASH[i]-} $j"
-                PICK_CLASH[j]="${PICK_CLASH[j]-} $i"
-            done
-        else seen+=$tag$'\n'; fi
-        tags[i]=$tag
+        pick_keybinding_split "${PICK_HELD[i]}"
+        for key in "${PICK_KEYBINDING_KEYS[@]}"; do
+            tag="$key ${PICK_KEYBINDING_SCOPE[i]-}"
+            # Most keys are new, so the keys before are compared only on a match.
+            if [[ $seen == *$'\n'"$tag"$'\n'* ]]; then
+                for ((k=0; k<${#tags[@]}; k++)); do
+                    j=${rows[k]}
+                    [[ ${tags[k]} == "$tag" ]] && ((PICK_OWN[i] || PICK_OWN[j])) || continue
+                    [[ " ${PICK_CLASH[i]-} " != *" $j "* ]] || continue
+                    PICK_CLASH[i]="${PICK_CLASH[i]-} $j"
+                    PICK_CLASH[j]="${PICK_CLASH[j]-} $i"
+                    PICK_CLASH_KEY[i]=${PICK_CLASH_KEY[i]-$key}
+                    PICK_CLASH_KEY[j]=${PICK_CLASH_KEY[j]-$key}
+                done
+            else seen+=$tag$'\n'; fi
+            tags[${#tags[@]}]=$tag
+            rows[${#rows[@]}]=$i
+        done
     done
 }
 
@@ -360,7 +480,7 @@ pick_refuse_clash() {
     local i
     for i in "${!PICK_CLASH[@]}"; do
         pick_focus_row "$i"
-        pick_keybinding_format "${PICK_HELD[i]}"
+        pick_keybinding_format "${PICK_CLASH_KEY[i]}"
         pick_row_names "$i" "${PICK_CLASH[i]}"
         pick_message "$PICK_STYLE_ERROR" "${PICK_LABEL[i]} and $PICK_DEPNAMES have the same key, $PICK_TEXT."
         return 0
