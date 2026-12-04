@@ -22,9 +22,9 @@
 #   PICK_GROUP_FAVORITES[k] label of a favorites subhead atop the left column
 #     of the side container at PICK_GROUP_ID[k]. The Favorite key there moves
 #     the focused left tab under it, as 'section - label', or back.
-#   PICK_FAVORITES  left-tab group IDs under a favorites subhead, in order:
-#     input/output, current after every return. A new one goes last; IDs not
-#     shown stay as given.
+#   PICK_FAVORITES  left-tab group IDs under a favorites subhead, shown in
+#     the column's order: input/output, current after every return. A new one
+#     is appended; IDs not shown stay as given.
 #   PICK_MAX_GROUP_DEPTH: maximum parent-chain depth (default 8).
 #   PICK_GROUP_JUMP_DEPTH: structural depth targeted by prev/next group
 #     jumps (default 1; root groups are depth 1).

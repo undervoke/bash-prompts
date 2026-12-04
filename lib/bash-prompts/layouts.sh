@@ -185,19 +185,19 @@ pick_layout_walk() {
 
 pick_favorite_order() {
     # $1 = side container with favorites. Sets the caller's entries to its
-    # favorites in PICK_FAVORITES order, then the others in their own order.
+    # favorites, then the others, each in the column's own order.
     local id e IFS=' '
     local -a rest=()
     entries=()
-    for e in ${PICK_FAV_BASE[$1]}; do unset 'PICK_FAV_ON[e]'; done
-    for id in "${PICK_FAVORITES[@]}"; do
-        for e in ${PICK_FAV_BASE[$1]}; do
-            [[ ${PICK_GID[e]} == "$id" && -z ${PICK_FAV_ON[e]-} ]] || continue
+    for e in ${PICK_FAV_BASE[$1]}; do
+        unset 'PICK_FAV_ON[e]'
+        for id in "${PICK_FAVORITES[@]}"; do
+            [[ ${PICK_GID[e]} == "$id" ]] || continue
             PICK_FAV_ON[e]=1
-            entries+=("$e")
+            break
         done
+        if [[ -n ${PICK_FAV_ON[e]-} ]]; then entries+=("$e"); else rest+=("$e"); fi
     done
-    for e in ${PICK_FAV_BASE[$1]}; do [[ -n ${PICK_FAV_ON[e]-} ]] || rest+=("$e"); done
     entries+=("${rest[@]}")
 }
 
@@ -215,11 +215,17 @@ pick_favorite_column() {
 }
 
 pick_toggle_favorite() {
-    # Adds the focused left tab to the end of PICK_FAVORITES, or takes it
-    # out, and keeps the focus on it at its new place.
-    local g e k id=${PICK_GID[PICK_FAV_AT]} IFS=' '
+    # Adds the focused left tab to PICK_FAVORITES, or takes it out. The
+    # focus stays where it was, on the entry shown after it; on the one
+    # before when none follows, or when a favorite is followed by none.
+    local g e k at next id=${PICK_GID[PICK_FAV_AT]} IFS=' '
     local -a entries=() kept=()
     g=${PICK_ENTRY_OF[PICK_FAV_AT]}
+    pick_view_entries "$g"
+    next=${entries[at + 1]-}
+    if ((at)) && [[ -z $next || -n ${PICK_FAV_ON[PICK_FAV_AT]-} && -z ${PICK_FAV_ON[next]-} ]]; then
+        next=${entries[at - 1]}
+    fi
     if [[ -n ${PICK_FAV_ON[PICK_FAV_AT]-} ]]; then
         for e in "${PICK_FAVORITES[@]}"; do [[ $e == "$id" ]] || kept+=("$e"); done
         PICK_FAVORITES=("${kept[@]}")
@@ -229,6 +235,7 @@ pick_toggle_favorite() {
     for ((k=0; k<${#entries[@]}; k++)); do PICK_ENTRY_POS[${entries[k]}]=$k; done
     PICK_ENTRY_AT[g]=${PICK_ENTRY_POS[PICK_FAV_AT]}
     unset 'PICK_SIDE_ENTRIES[g]'
+    [[ -z $next ]] || pick_open_entry "$next"
 }
 
 pick_layout_path() {

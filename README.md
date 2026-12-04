@@ -464,20 +464,24 @@ and submission.
 Set `PICK_GROUP_FAVORITES[k]` to a label to head the left column of the side
 container at `PICK_GROUP_ID[k]` with a favorites subhead, shown even when it
 holds nothing. While a left tab there has the focus, `f` moves it under the
-subhead, after the favorites already there, and `f` again returns it to its
-place in its section. The focus stays on it. A favorite shows as
-`section - label`, since left tabs of different sections may share a label;
-a narrow column shortens the section first. The column is as wide as any left
-tab would be as a favorite, so a change does not move the panel.
+subhead, and `f` again returns it to its place in its section. Favorites keep
+the column's order. The focus stays in place, on the entry that followed the
+moved one, or on the one before when none followed; a favorite taken out
+passes it to the next favorite, else to the previous one if there is one. A
+favorite shows as `section - label`, since left tabs of different sections may
+share a label; a narrow column shortens the section first. The column is as
+wide as any left tab would be as a favorite, so a change does not move the
+panel.
 Set `PICK_KEYS_FAVORITE` to change the key; it is bound only when a container
 has favorites.
 
-`PICK_FAVORITES` holds the favorites' group IDs in their order. Set it to
-start with some; the picker keeps it current after every return, including
-Cancel, so the caller can store it as a view preference. IDs that name no
-left tab of such a column stay as given. Favorites change no values. Search
-still matches a favorite by its section's label, and Prev/next tab still steps
-over the container as one entry. A container with no remembered entry opens
+`PICK_FAVORITES` holds the favorites' group IDs; their order there does not
+change the order shown. Set it to start with some; the picker keeps it current
+after every return, including Cancel, so the caller can store it as a view
+preference. A new favorite is appended and a removed one is taken out; other
+IDs, including those that name no left tab of such a column, stay as given.
+Favorites change no values. Search still matches a favorite by its section's
+label, and Prev/next tab still steps over the container as one entry. A container with no remembered entry opens
 at its first favorite, as the first entry shown, also when `PICK_TAB` names
 it.
 
