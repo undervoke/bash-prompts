@@ -239,6 +239,10 @@ pick_clip_utf8() {
                     $'\x8c'[$'\x9a\x9b\xa9\xaa']) ;;
                     $'\x86'?|$'\x87'?|$'\x8c'?|$'\x8e'?|$'\x94'?|$'\x95'?) cw=1 ;;
                     $'\x96'[$'\x80'-$'\x9f']) cw=1 ;; # Block Elements.
+                    # Geometric Shapes and Dingbats are narrow but for the
+                    # emoji among them, such as the check and cross marks.
+                    $'\x97'[$'\xbd\xbe']|$'\x9c'[$'\x85\x8a\x8b\xa8']|$'\x9d'[$'\x8c\x8e\x93\x94\x95\x97']|$'\x9e'[$'\x95\x96\x97\xb0\xbf']) ;;
+                    $'\x96'?|$'\x97'?|$'\x9c'?|$'\x9d'?|$'\x9e'?) cw=1 ;;
                 esac
             fi
         else len=4; cw=2; fi
