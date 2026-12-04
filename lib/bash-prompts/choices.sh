@@ -342,7 +342,7 @@ pick_split_cells() {
 pick_measure_values() {
     # Widths of the shown rows' labels, cells, and values, so the columns
     # stay put while values change.
-    local i k g width
+    local i k g width text line detail=0
     PICK_LABEL_CELLS=0
     PICK_VALUE_CELLS=0
     PICK_CELL_CELLS=()
@@ -353,6 +353,15 @@ pick_measure_values() {
         pick_clip "${PICK_LABEL[i]}" 9999
         width=$((PICK_WIDTH + 2 + 2 * (PICK_GLEVEL[g] - PICK_GLEVEL[PICK_ROOT])))
         ((width <= PICK_LABEL_CELLS)) || PICK_LABEL_CELLS=$width
+        # Detail labels start a step inside the label and end before the value.
+        text=${PICK_DETAIL[i]-}
+        while [[ -n $text ]]; do
+            line=${text%%$'\n'*}
+            if [[ $line == "$text" ]]; then text=; else text=${text#*$'\n'}; fi
+            pick_clip "${line%%$'\t'*}" 9999
+            width=$((PICK_WIDTH + 6 + 2 * (PICK_GLEVEL[g] - PICK_GLEVEL[PICK_ROOT])))
+            ((width <= detail)) || detail=$width
+        done
         if [[ -n ${PICK_CELLS[i]-} ]]; then
             PICK_HEADED=1
             pick_split_cells "${PICK_CELLS[i]}"
@@ -381,15 +390,21 @@ pick_measure_values() {
     done
     pick_page_columns
     if ((${#PICK_HEADS[@]} == 0)); then PICK_HEADED=0; fi
-    ((PICK_HEADED)) || return 0
-    pick_clip "${PICK_HEADS[0]-}" 9999
-    ((PICK_WIDTH + 2 <= PICK_LABEL_CELLS)) || PICK_LABEL_CELLS=$((PICK_WIDTH + 2))
+    if ((PICK_HEADED)); then
+        pick_clip "${PICK_HEADS[0]-}" 9999
+        ((PICK_WIDTH + 2 <= PICK_LABEL_CELLS)) || PICK_LABEL_CELLS=$((PICK_WIDTH + 2))
+        for k in "${!PICK_CELL_CELLS[@]}"; do
+            pick_clip "${PICK_HEADS[k + 1]-}" 9999
+            ((PICK_WIDTH <= PICK_CELL_CELLS[k])) || PICK_CELL_CELLS[k]=$PICK_WIDTH
+        done
+        pick_clip "${PICK_HEADS[PICK_CELL_COUNT + 1]-}" 9999
+        ((PICK_WIDTH <= PICK_VALUE_CELLS)) || PICK_VALUE_CELLS=$PICK_WIDTH
+    fi
+    # Detail labels may also take the room of the cells.
     for k in "${!PICK_CELL_CELLS[@]}"; do
-        pick_clip "${PICK_HEADS[k + 1]-}" 9999
-        ((PICK_WIDTH <= PICK_CELL_CELLS[k])) || PICK_CELL_CELLS[k]=$PICK_WIDTH
+        ((PICK_CELL_CELLS[k] == 0)) || detail=$((detail - PICK_CELL_CELLS[k] - 2))
     done
-    pick_clip "${PICK_HEADS[PICK_CELL_COUNT + 1]-}" 9999
-    ((PICK_WIDTH <= PICK_VALUE_CELLS)) || PICK_VALUE_CELLS=$PICK_WIDTH
+    ((detail <= PICK_LABEL_CELLS)) || PICK_LABEL_CELLS=$detail
 }
 
 pick_page_columns() {
@@ -496,6 +511,34 @@ pick_column_line() {
     fi
 }
 
+pick_value_spans() {
+    # $1 = row, $2 and $3 = where its value starts and ends in PICK_ROW, $4 =
+    # its role. Sets PICK_VALUE_SPANS, with the parts PICK_VALUE_ERROR names
+    # in the error role.
+    local at=$2 end=$3 role=$4 marked=" ${PICK_VALUE_ERROR[$1]-} " k last= now
+    PICK_VALUE_SPANS="$at $role"
+    [[ -n ${marked// /} ]] || return 0
+    PICK_VALUE_SPANS=
+    pick_value_parts "$1"
+    for k in "${!PICK_PART_CHARS[@]}"; do
+        now=$((at + PICK_PART_CHARS[k]))
+        ((now < end)) || break
+        if [[ $marked == *" $k "* ]]; then
+            [[ $last == ERROR ]] || PICK_VALUE_SPANS+=" $now ERROR"
+            last=ERROR
+        elif [[ $last != "$role" ]]; then
+            PICK_VALUE_SPANS+=" $now $role"
+            last=$role
+        fi
+        # The separator after a marked part keeps the value's role.
+        [[ $last == ERROR && -n ${PICK_PART_CHARS[k + 1]-} ]] || continue
+        now=$((at + PICK_PART_CHARS[k + 1] - 2))
+        ((now < end)) || break
+        PICK_VALUE_SPANS+=" $now $role"
+        last=$role
+    done
+}
+
 pick_value_line() {
     # $1 = row, $2 = focus position, $3 = indent. Also sets PICK_NOTES.
     local idx=$1 notes=${PICK_NOTE[$1]-} role=PLAIN lead="$3  " base=PLAIN tone= spans=
@@ -548,13 +591,15 @@ pick_value_line() {
     fi
     if pick_value_aligned && ((PICK_VALUE_WIDTH)); then
         pick_fit "${PICK_SHOWN[idx]}" "$PICK_VALUE_WIDTH" "${PICK_COLUMN_ALIGN[PICK_CELL_COUNT + 1]}"
-        PICK_ROW_SPANS="$spans$((${#PICK_ROW} + PICK_FITTED_START)) $role $((${#PICK_ROW} + PICK_FITTED_END)) MUTED"
+        pick_value_spans "$idx" "$((${#PICK_ROW} + PICK_FITTED_START))" "$((${#PICK_ROW} + PICK_FITTED_END))" "$role"
+        PICK_ROW_SPANS="$spans$PICK_VALUE_SPANS $((${#PICK_ROW} + PICK_FITTED_END)) MUTED"
         PICK_ROW+=${PICK_FITTED%  }
         PICK_ROW+="${notes:+  $notes}"
         PICK_NOTES=$notes
         return 0
     fi
-    PICK_ROW_SPANS="$spans${#PICK_ROW} $role"
+    pick_value_spans "$idx" "${#PICK_ROW}" "$((${#PICK_ROW} + ${#PICK_SHOWN[idx]}))" "$role"
+    PICK_ROW_SPANS="$spans$PICK_VALUE_SPANS"
     PICK_ROW=$PICK_ROW${PICK_SHOWN[idx]}
     PICK_ROW_SPANS="$PICK_ROW_SPANS ${#PICK_ROW} MUTED"
     PICK_ROW="$PICK_ROW${notes:+  $notes}"

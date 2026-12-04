@@ -175,7 +175,7 @@ pick_render() {
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     local rows cols width h d total drow title counter= pinned avail inner outer show_title show_columns
     local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 k frame_at=0 content
-    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end review=0 menu=0 menu_rows=0
+    local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end review=0 menu=0 menu_rows=0 below=0 detail=-1
     local -a layout_mode=() layout_width=() layout_head=() layout_top=() layout_room=() layout_indent=() layout_light=()
     local -a layout_cells=() layout_column=() layout_active_row=()
     pick_term_size
@@ -217,29 +217,40 @@ pick_render() {
     if ((${#PICK_ROW_MENU[@]} && PICK_AT >= 0 && !bare && !review)); then menu_rows=3; fi
     pick_plan_frame "$rows" "$width"
     total=${#PICK_DKIND[@]}
+    below=$menu
+    # The focused row's detail lines take list rows, unless its menu is open.
+    if ((!menu_rows && PICK_AT >= 0 && !bare && !review)) && [[ $PICK_MODE == choices ]]; then
+        detail=${PICK_FOCUS[PICK_CURSOR]}
+        if ((detail < ${#PICK_LABEL[@]})) && [[ -n ${PICK_DETAIL[detail]-} ]]; then
+            d=${PICK_DETAIL[detail]//[!$'\n']/}
+            below=$((${#d} + 1))
+        fi
+    fi
     h=$((avail + 1 + menu))
-    ((h <= total + menu)) || h=$((total + menu))
+    ((h <= total + below)) || h=$((total + below))
+    ((below < h)) || below=$((h - 1))
     PICK_VIEW_ROWS=$h
     drow=${PICK_FOCUS_ROW[PICK_CURSOR]:-0}
     ((drow < PICK_OFFSET)) && PICK_OFFSET=$drow
-    ((drow + menu >= PICK_OFFSET + h)) && PICK_OFFSET=$((drow + menu - h + 1))
-    ((PICK_OFFSET > total + menu - h)) && PICK_OFFSET=$((total + menu - h))
+    ((drow + below >= PICK_OFFSET + h)) && PICK_OFFSET=$((drow + below - h + 1))
+    ((PICK_OFFSET > total + below - h)) && PICK_OFFSET=$((total + below - h))
     ((PICK_OFFSET < 0)) && PICK_OFFSET=0
     # Moving the offset forward can expose another ancestor header. Rebuild
     # until the focus fits; the reserved item row bounds the offset by drow.
-    # The menu gives up rows first, so the focus itself always fits.
+    # The rows below the focus give way first, so the focus itself always fits.
     while ((total)); do
         pick_sticky "$((h - 1))"
         pinned=${#PICK_STICKY[@]}
-        ((menu < h - pinned)) || menu=$((h - pinned - 1))
-        ((menu >= 0)) || menu=0
-        ((drow + menu < PICK_OFFSET + h - pinned)) && break
-        PICK_OFFSET=$((drow + menu - h + pinned + 1))
+        ((below < h - pinned)) || below=$((h - pinned - 1))
+        ((below >= 0)) || below=0
+        ((drow + below < PICK_OFFSET + h - pinned)) && break
+        PICK_OFFSET=$((drow + below - h + pinned + 1))
     done
+    ((!menu)) || menu=$below
     if [[ -n ${PICK_PROMPT-} ]]; then title=$PICK_PROMPT
     elif [[ $PICK_MODE == single ]]; then title='Choose one item'
     else title='Select items'; fi
-    ((bare || review || total + menu <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
+    ((bare || review || total + below <= h)) || counter="  ($((PICK_CURSOR + 1))/${#PICK_FOCUS[@]})"
     # Shorten the prompt rather than the position it is followed by.
     pick_clip "$title" "$((width - ${#counter} - 6 * outer))"
     content=$frame_at
@@ -306,14 +317,85 @@ pick_page_frame() {
         start=$((start + 1))
         end=$((end + 1))
     fi
-    end=$((end - menu))
+    end=$((end - below))
     ((end <= total)) || end=$total
     while ((end - 1 > $2)) && [[ ${PICK_DKIND[end - 1]} == blank || ${PICK_DKIND[end - 1]} == header ]]; do end=$((end - 1)); done
     for ((d=start; d<end; d++)); do
         pick_render_row "$d"
         pick_frame_row "$PICK_ROW" "$PICK_ROW_STYLE" "$PICK_ROW_SPANS"
-        ((d == $2 && menu)) || continue
-        pick_row_menu_frame "${PICK_ROW%%[! ]*}  "
+        ((d == $2 && below)) || continue
+        if ((menu)); then pick_row_menu_frame "${PICK_ROW%%[! ]*}  "
+        else pick_detail_frame "$detail" "${PICK_ROW%%[! ]*}    "; fi
+    done
+}
+
+pick_detail_frame() {
+    # $1 = row, $2 = indent of the lines. Draws the first $below lines of
+    # PICK_DETAIL muted: each label, then each mark under the start of the
+    # part of the value it belongs to, as pick_value_parts finds them.
+    local idx=$1 indent=$2 text=${PICK_DETAIL[$1]} line row cell at j k limit=9999
+    local -a marks
+    at=$PICK_VALUE_COLUMN
+    for k in "${!PICK_CELL_COLUMNS[@]}"; do
+        ((PICK_CELL_COLUMNS[k] == 0)) || at=$((at + PICK_CELL_COLUMNS[k] + 2))
+    done
+    if pick_value_aligned && ((PICK_VALUE_WIDTH)); then
+        pick_fit "${PICK_SHOWN[idx]}" "$PICK_VALUE_WIDTH" "${PICK_COLUMN_ALIGN[PICK_CELL_COUNT + 1]}"
+        at=$((at + PICK_FITTED_START))
+        limit=$((PICK_VALUE_WIDTH - PICK_FITTED_START))
+    fi
+    pick_value_parts "$idx"
+    for ((k=0; k<below; k++)); do
+        line=${text%%$'\n'*}
+        if [[ $line == "$text" ]]; then text=; else text=${text#*$'\n'}; fi
+        marks=()
+        if [[ $line == *$'\t'* ]]; then
+            row=${line#*$'\t'}
+            line=${line%%$'\t'*}
+            pick_split_tabs "$row"
+            marks=("${PICK_SPLIT_TABS[@]}")
+        fi
+        pick_fit "$line" "$((at - ${#indent} - 2))"
+        row=$indent$PICK_FITTED
+        cell=$at
+        for ((j=0; j<${#marks[@]} && j<${#PICK_PART_CELLS[@]}; j++)); do
+            ((PICK_PART_CELLS[j] < limit)) || break
+            while ((cell < at + PICK_PART_CELLS[j])); do row+=' '; cell=$((cell + 1)); done
+            pick_clip "${marks[j]}" 9999
+            row+=${marks[j]}
+            cell=$((cell + PICK_WIDTH))
+        done
+        pick_frame_row "${row%"${row##*[! ]}"}" "$PICK_STYLE_MUTED"
+    done
+}
+
+pick_value_parts() {
+    # $1 = row; sets PICK_PART_CELLS and PICK_PART_CHARS to where each part of
+    # its shown value starts, in cells and in characters. Parts are separated
+    # by ', ', as pick_keybinding_format separates keys.
+    local text=${PICK_SHOWN[$1]} part cells=0 chars=0
+    PICK_PART_CELLS=()
+    PICK_PART_CHARS=()
+    while :; do
+        PICK_PART_CELLS[${#PICK_PART_CELLS[@]}]=$cells
+        PICK_PART_CHARS[${#PICK_PART_CHARS[@]}]=$chars
+        part=${text%%, *}
+        [[ $part != "$text" ]] || break
+        pick_clip "$part, " 9999
+        cells=$((cells + PICK_WIDTH))
+        chars=$((chars + ${#part} + 2))
+        text=${text#*, }
+    done
+}
+
+pick_split_tabs() {
+    # $1 = text; fills PICK_SPLIT_TABS with its tab-separated fields.
+    local text=$1
+    PICK_SPLIT_TABS=()
+    while :; do
+        PICK_SPLIT_TABS[${#PICK_SPLIT_TABS[@]}]=${text%%$'\t'*}
+        [[ $text == *$'\t'* ]] || break
+        text=${text#*$'\t'}
     done
 }
 

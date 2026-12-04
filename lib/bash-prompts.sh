@@ -78,6 +78,12 @@
 #   PICK_LABEL_STYLE[i] strong, warning, error, or muted: the label in
 #     bold, in the warning or error color, or dim like a note; also on a
 #     read-only row; bold too while the row has the focus.
+#   PICK_DETAIL[i]  lines shown dim below the row while it has the focus,
+#     separated by newlines. Each is a label, then tab-separated marks: mark k
+#     starts under part k of the shown value, the parts being separated by
+#     ', ' as keys are. Marks past the last part are left out.
+#   PICK_VALUE_ERROR[i] space-separated positions, from 0, of the parts of the
+#     shown value to draw in the error color.
 #   PICK_ON_CHANGE  function run with the row index after a row takes a value,
 #     and once without one before the first draw, with PICK_RESULT settled.
 #     It may set PICK_CHOICE of any row, which an edit row keeps as if it had
@@ -276,6 +282,8 @@ PICK_RESULT=()
 PICK_EDIT=()
 PICK_FORMAT=()
 PICK_LABEL_STYLE=()
+PICK_DETAIL=()
+PICK_VALUE_ERROR=()
 PICK_COLUMNS=()
 PICK_COLUMN_ALIGN=()
 PICK_GROUP_COLUMNS=()
