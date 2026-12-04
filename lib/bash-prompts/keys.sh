@@ -123,6 +123,10 @@ pick_hint() {
         verbs[17]=$lr
         help[17]="${help[16]} ${help[17]}"
     fi
+    if [[ $PICK_FAVORITE_KEYS != off ]] && pick_favorite_column; then
+        if [[ -n ${PICK_FAV_ON[PICK_FAV_AT]-} ]]; then verbs+=(unfavorite); else verbs+=(favorite); fi
+        help+=("$PICK_FAVORITE_KEYS")
+    fi
     if ((PICK_SEARCH_ENABLED && !PICK_CONFIRMING)); then
         pick_search_nearest
         if ((PICK_SEARCH_NEAREST >= 0)); then verbs+=(search); help+=("$PICK_SEARCH_KEYS"); fi

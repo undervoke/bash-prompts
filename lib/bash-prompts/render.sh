@@ -488,10 +488,16 @@ pick_side_list() {
 }
 
 pick_prepare_side() {
-    local group=$1 measure=$2 g head=-1 cells=0 IFS=' '
+    local group=$1 measure=$2 g head=-1 section cells=0 IFS=' '
     local -a lines=()
     shift 2
     PICK_SIDE_ENTRIES[group]="$*"
+    # Favorites head the column even when there are none.
+    if [[ -n ${PICK_FAV_LABEL[group]-} ]]; then
+        head=-2
+        lines+=("favorites:$group")
+        if ((measure)); then pick_side_measure "$group" 2 favorites; fi
+    fi
     for g in "$@"; do
         if ((g == PICK_SUBMIT_GROUP)); then
             lines+=(blank)
@@ -500,27 +506,59 @@ pick_prepare_side() {
             if ((measure)); then pick_side_measure "$g" 2; fi
             continue
         fi
-        if ((PICK_GPARENT[g] != head)); then
-            head=${PICK_GPARENT[g]}
+        section=${PICK_GPARENT[g]}
+        [[ -z ${PICK_FAV_ON[g]-} ]] || section=-2
+        if ((section != head)); then
+            head=$section
             ((!${#lines[@]})) || lines+=(blank)
             lines+=("header:$head")
             if ((measure)); then pick_side_measure "$head" 2; fi
         fi
         PICK_SIDE_ROW[g]=${#lines[@]}
         lines+=("tab:$g")
-        if ((measure)); then pick_side_measure "$g" 4; fi
+        if ((measure)); then
+            pick_side_measure "$g" 4
+            # Any entry may become a favorite, which names its section.
+            [[ -z ${PICK_FAV_LABEL[group]-} ]] || pick_side_measure "$g" 4 favorite
+        fi
     done
     PICK_SIDE_LINES[group]="${lines[*]}"
     if ((measure)); then PICK_SIDE_WIDTH[group]=$cells; fi
 }
 
+pick_favorite_title() {
+    # $1 = left tab, PICK_TITLE its title, $2 = cells it may take; puts its
+    # section's label before it, since entries of different sections may
+    # share a label. The section's label is shortened first, down to its
+    # first character, and the fit then clips the end of the line.
+    local section=${PICK_GLABEL[${PICK_GPARENT[$1]}]} rest=" - $PICK_TITLE" room
+    [[ -n $section ]] || return 0
+    if [[ -n ${2-} ]]; then
+        pick_clip "$section$rest" "$2"
+        if [[ $PICK_CLIPPED != "$section$rest" ]]; then
+            pick_clip "$rest" 9999
+            room=$(($2 - PICK_WIDTH - ${#PICK_ELLIPSIS}))
+            # Two cells hold any first character.
+            ((room >= 2)) || room=2
+            pick_clip "$section" "$room"
+            section=$PICK_CLIPPED$PICK_ELLIPSIS
+        fi
+    fi
+    PICK_TITLE=$section$rest
+}
+
 pick_side_measure() {
-    # $1 = group, $2 = indent; grows the caller's column to fit its widest
-    # possible count, so changes do not move the panel.
+    # $1 = group, $2 = indent, $3 = favorites for the subhead of the column
+    # $1, favorite for $1 as a favorite. Grows the caller's column to fit
+    # its widest possible count, so changes do not move the panel.
     pick_group_title "$1"
     case $PICK_MODE in
         choices) PICK_TITLE="${PICK_GLABEL[$1]} ($PICK_GTOT)" ;;
         multi|dependencies) PICK_TITLE="${PICK_GLABEL[$1]} ($PICK_GTOT/$PICK_GTOT)" ;;
+    esac
+    case ${3-} in
+        favorites) PICK_TITLE=${PICK_FAV_LABEL[$1]} ;;
+        favorite) pick_favorite_title "$1" ;;
     esac
     pick_clip "$PICK_TITLE" 9999
     (($2 + PICK_WIDTH + 2 <= cells)) || cells=$(($2 + PICK_WIDTH + 2))
@@ -539,12 +577,16 @@ pick_side_cell() {
             return 0
             ;;
         tab|active) ;;
-        header) indent=2 role=GROUP ;;
+        header|favorites) indent=2 role=GROUP ;;
         submit) indent=2; ((!$3 || !bare)) || role=TAB ;;
         *) printf -v PICK_TEXT '%*s' "$cells" ''; PICK_TEXT+="$wall "; return 0 ;;
     esac
     local g=${1#*:} cols=$((cells - indent - 2))
-    pick_group_title "$g"
+    if [[ $kind == favorites ]]; then PICK_TITLE=${PICK_FAV_LABEL[g]}
+    else
+        pick_group_title "$g"
+        [[ -z ${PICK_FAV_ON[g]-} ]] || pick_favorite_title "$g" "$cols"
+    fi
     if [[ ${PICK_SIDE_COLS[g]-} != "$cols" || ${PICK_SIDE_TEXT[g]-} != "$PICK_TITLE" ]]; then
         pick_fit "$PICK_TITLE" "$cols"
         PICK_SIDE_COLS[g]=$cols

@@ -154,6 +154,11 @@ pick_layout_walk() {
             pick_layout_children "$h" 'left tab' || return 1
             entries+=("${children[@]}")
         done
+        if ((g)) && [[ -n ${PICK_GROUP_FAVORITES[g - 1]-} ]]; then
+            PICK_FAV_LABEL[g]=${PICK_GROUP_FAVORITES[g - 1]}
+            PICK_FAV_BASE[g]="${entries[*]}"
+            pick_favorite_order "$g"
+        fi
         if ((depth && unit < 0)); then unit=${#PICK_NAV_GROUPS[@]}; PICK_NAV_GROUPS+=("$g"); fi
     fi
     if ((!g)); then
@@ -176,6 +181,54 @@ pick_layout_walk() {
             PICK_FIRST_PAGE[h]=${PICK_FIRST_PAGE[h]-${PICK_FIRST_PAGE[e]}}
         fi
     done
+}
+
+pick_favorite_order() {
+    # $1 = side container with favorites. Sets the caller's entries to its
+    # favorites in PICK_FAVORITES order, then the others in their own order.
+    local id e IFS=' '
+    local -a rest=()
+    entries=()
+    for e in ${PICK_FAV_BASE[$1]}; do unset 'PICK_FAV_ON[e]'; done
+    for id in "${PICK_FAVORITES[@]}"; do
+        for e in ${PICK_FAV_BASE[$1]}; do
+            [[ ${PICK_GID[e]} == "$id" && -z ${PICK_FAV_ON[e]-} ]] || continue
+            PICK_FAV_ON[e]=1
+            entries+=("$e")
+        done
+    done
+    for e in ${PICK_FAV_BASE[$1]}; do [[ -n ${PICK_FAV_ON[e]-} ]] || rest+=("$e"); done
+    entries+=("${rest[@]}")
+}
+
+pick_favorite_column() {
+    # Whether the focus is on a left tab of a column with favorites; sets
+    # PICK_FAV_AT to that entry.
+    local g at
+    local -a entries=()
+    ((PICK_LAYOUT_FOCUS && !PICK_CONFIRMING && !PICK_REVIEW_FOCUS)) || return 1
+    g=${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}
+    [[ -n ${PICK_FAV_LABEL[g]-} ]] || return 1
+    pick_view_entries "$g"
+    ((${#entries[@]})) || return 1
+    PICK_FAV_AT=${entries[at]}
+}
+
+pick_toggle_favorite() {
+    # Adds the focused left tab to the end of PICK_FAVORITES, or takes it
+    # out, and keeps the focus on it at its new place.
+    local g e k id=${PICK_GID[PICK_FAV_AT]} IFS=' '
+    local -a entries=() kept=()
+    g=${PICK_ENTRY_OF[PICK_FAV_AT]}
+    if [[ -n ${PICK_FAV_ON[PICK_FAV_AT]-} ]]; then
+        for e in "${PICK_FAVORITES[@]}"; do [[ $e == "$id" ]] || kept+=("$e"); done
+        PICK_FAVORITES=("${kept[@]}")
+    else PICK_FAVORITES+=("$id"); fi
+    pick_favorite_order "$g"
+    PICK_ENTRIES[g]="${entries[*]}"
+    for ((k=0; k<${#entries[@]}; k++)); do PICK_ENTRY_POS[${entries[k]}]=$k; done
+    PICK_ENTRY_AT[g]=${PICK_ENTRY_POS[PICK_FAV_AT]}
+    unset 'PICK_SIDE_ENTRIES[g]'
 }
 
 pick_layout_path() {
@@ -201,6 +254,7 @@ pick_build_layout() {
     PICK_ENTRIES=(); PICK_ENTRY_AT=(); PICK_ENTRY_OF=(); PICK_ENTRY_POS=()
     PICK_FIRST_PAGE=(); PICK_PAGE_NAME=(); PICK_ITEM_PAGE=()
     PICK_NAV_GROUPS=(); PICK_NAV_UNIT=()
+    PICK_FAV_LABEL=(); PICK_FAV_BASE=(); PICK_FAV_ON=()
     PICK_PAGE_CURSOR=(); PICK_PAGE_OFFSET=()
     PICK_LAYOUT_FOCUS=0
     PICK_SUBMIT_GROUP=-1

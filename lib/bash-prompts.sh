@@ -19,6 +19,12 @@
 #   PICK_ROOT_SEARCH and PICK_GROUP_SEARCH[k] are search placeholders for
 #     the root and the tab, left tab, or page at PICK_GROUP_ID[k], respectively.
 #     PICK_FILTER_TEXT[i] adds to a row's searchable text.
+#   PICK_GROUP_FAVORITES[k] label of a favorites subhead atop the left column
+#     of the side container at PICK_GROUP_ID[k]. The Favorite key there moves
+#     the focused left tab under it, as 'section - label', or back.
+#   PICK_FAVORITES  left-tab group IDs under a favorites subhead, in order:
+#     input/output, current after every return. A new one goes last; IDs not
+#     shown stay as given.
 #   PICK_MAX_GROUP_DEPTH: maximum parent-chain depth (default 8).
 #   PICK_GROUP_JUMP_DEPTH: structural depth targeted by prev/next group
 #     jumps (default 1; root groups are depth 1).
@@ -170,6 +176,7 @@
 #   PICK_KEYS_SUBMIT=(Enter)     PICK_KEYS_CANCEL=(q Q Esc)
 #   PICK_KEYS_BACK=()            PICK_KEYS_LEAVE=(Backspace)
 #   PICK_KEYS_SEARCH=('/')      active only with a search box on the path
+#   PICK_KEYS_FAVORITE=(f)      bound only with PICK_GROUP_FAVORITES
 # Elements are a single printable ASCII character or one of:
 #   Up Down Left Right PgUp PgDn Space Enter Esc Tab Shift+Tab Backspace
 #   Cmd+Enter Option+Enter. A terminal sends Cmd+Enter only when it is set to.
@@ -221,6 +228,8 @@ PICK_GROUP_LAYOUT=()
 PICK_ROOT_SEARCH=
 PICK_GROUP_SEARCH=()
 PICK_FILTER_TEXT=()
+PICK_GROUP_FAVORITES=()
+PICK_FAVORITES=()
 PICK_MAX_GROUP_DEPTH=8
 PICK_GROUP_JUMP_DEPTH=1
 PICK_WRAP_NAVIGATION=1
@@ -307,6 +316,9 @@ PICK_PATH=()
 PICK_LAYOUT_FOCUS=0
 PICK_NAV_GROUPS=()
 PICK_NAV_UNIT=()
+PICK_FAV_LABEL=()
+PICK_FAV_BASE=()
+PICK_FAV_ON=()
 PICK_PAGE_CURSOR=()
 PICK_PAGE_OFFSET=()
 PICK_BAR_LEFT=-1
@@ -453,6 +465,7 @@ PICK_KEYS_CANCEL=(q Q Esc)
 PICK_KEYS_BACK=()
 PICK_KEYS_LEAVE=(Backspace)
 PICK_KEYS_SEARCH=('/')
+PICK_KEYS_FAVORITE=(f)
 PICK_BOUND_KEYS=()
 PICK_BOUND_ACTIONS=()
 PICK_KEY_HELP=()

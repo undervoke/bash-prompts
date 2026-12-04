@@ -29,7 +29,7 @@ pick_interact() {
     local -a PICK_CLIP_MAP=() PICK_CLIP_KEYS=() PICK_CLIP_TEXT=() PICK_CLIP_WIDTH=()
     local PICK_SEARCH_ENABLED=0 PICK_SEARCH_EDIT=-1 PICK_SEARCH_RETURN_GROUP=-1 PICK_SEARCH_DIRTY=-1 PICK_SEARCH_EMPTY=-1
     local PICK_SEARCH_NEAREST=-1 PICK_SEARCH_KEYS=off PICK_SEARCH_PENDING=0 PICK_SEARCH_BYTE= PICK_SEARCH_TAIL= PICK_SEARCH_DEST=-1
-    local PICK_SEARCH_ORDER= PICK_SEARCH_CHANGED=0 PICK_SEARCH_REPAINT=0
+    local PICK_SEARCH_ORDER= PICK_SEARCH_CHANGED=0 PICK_SEARCH_REPAINT=0 PICK_FAVORITE_KEYS=off PICK_FAV_AT=-1
     local PICK_SEARCH_PAINT_BOX=-1 PICK_SEARCH_PAINT_LINE=0 PICK_SEARCH_PAINT_COLS=0
     local PICK_SEARCH_PAINT_ROWS=0 PICK_SEARCH_PAINT_TEXT=
     local -a PICK_SEARCH_BOX=() PICK_SEARCH_QUERY=() PICK_SEARCH_ROWS=() PICK_SEARCH_TEXT=() PICK_SEARCH_TOTAL=()
@@ -40,6 +40,12 @@ pick_interact() {
     pick_prepare_text
     pick_build_focus || return 2
     if ((!PICK_ALONE)) && [[ -n ${PICK_ROOT_SEARCH-}${PICK_GROUP_SEARCH[*]-} ]]; then pick_search_prepare || return 2; fi
+    if ((${#PICK_FAV_LABEL[@]})); then
+        # Bound only here, so callers without favorites keep the key free.
+        pick_bind_keys favorite "${PICK_KEYS_FAVORITE[@]}" || return 2
+        PICK_FAVORITE_KEYS=${PICK_KEY_HELP[${#PICK_KEY_HELP[@]} - 1]}
+        unset 'PICK_KEY_HELP[${#PICK_KEY_HELP[@]} - 1]'
+    fi
     ((${#PICK_FOCUS[@]})) || { pick_err "no selectable items"; return 2; }
     PICK_CURSOR=0
     if [[ $PICK_MODE == single ]]; then
@@ -149,6 +155,7 @@ pick_interact() {
             next_tab) PICK_MSG=; pick_switch_page 1 ;;
             toggle) if [[ $PICK_MODE == choices ]]; then pick_change_value; else pick_action toggle; fi ;;
             edit) pick_edit_row ;;
+            favorite) if pick_favorite_column; then PICK_MSG=; pick_toggle_favorite; fi ;;
             prev_value) [[ $PICK_MODE != choices ]] || pick_next_value -1 ;;
             next_value) [[ $PICK_MODE != choices ]] || pick_next_value ;;
             confirmed|chosen) rc=0; break ;;
