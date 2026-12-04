@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.25.0 - 2026-12-04
+
+- `PICK_GROUP_FAVORITES[k]` heads the left column of a side container with a favorites subhead. `f`, set by `PICK_KEYS_FAVORITE` and bound only then, moves the focused left tab under it as `section - label`, or back to its place.
+- `PICK_FAVORITES` holds the favorites' group IDs in order, as input and as output after every return, including Cancel.
+
 ## 0.24.1 - 2026-12-04
 
 - A fixed value of a key row that the row could hold as its keys, such as `ctrl+b`, holds those keys instead of standing for the default. Edit then offers to add or remove a key on it, and the capture window's default button skips it.
