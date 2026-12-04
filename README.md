@@ -629,7 +629,8 @@ Page Down, Forward Delete, or keypad Enter, and those are the keys entered.
 
 `PICK_EDIT[i]=pick_keybinding` makes a row of `pick_choices` hold a key. Its
 `PICK_VALUES` decide whether it can also be off or at its default: the ones in
-`PICK_OFF` hold no key, and the others stand for the default.
+`PICK_OFF` hold no key, one the row could hold as its keys, such as `ctrl+b`,
+holds those, and the others stand for the default.
 
 | Variable | Contract |
 |---|---|
@@ -653,7 +654,7 @@ on its own, and the check runs on the key entered.
 
 A key row, and any row with a `PICK_KEYBINDING_DEFAULT`, competes for its key. A
 key held by two rows is marked at once and refused on Submit, so two rows can swap
-keys. Rows that all stand at their default may share one. `PICK_FORMAT[i]=pick_keybinding_format`
+keys. Rows that all stand at a fixed value may share one. `PICK_FORMAT[i]=pick_keybinding_format`
 shows a key in a row that is neither edited nor compared, such as a confirmation.
 
 ## Alternate screen

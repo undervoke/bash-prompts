@@ -180,6 +180,13 @@ pick_keybinding_holds() {
     done
 }
 
+pick_keybinding_fixed_key() {
+    # $1 = row, $2 = one of its fixed values; whether the value holds keys of
+    # its own rather than standing for the default. Leaves the keys in
+    # PICK_KEYBINDING_KEYS.
+    [[ ${PICK_EDIT[$1]-} == pick_keybinding ]] && pick_keybinding_holds "$1" "$2"
+}
+
 pick_keybinding_format() {
     local rest=$1 part flags=0 text=
     local -a PICK_KEY
@@ -254,7 +261,7 @@ pick_keybinding_edit() {
             pick_split_csv "${PICK_VALUES[row]-}"
             for ((k=0; k<${#PICK_SPLIT[@]}; k++)); do
                 if pick_csv_has "${PICK_SPLIT[k]}" "${PICK_OFF[row]-}"; then off=${off:-${PICK_SPLIT[k]}}
-                else default=${default:-${PICK_SPLIT[k]}}; fi
+                elif ! pick_keybinding_fixed_key "$row" "${PICK_SPLIT[k]}"; then default=${default:-${PICK_SPLIT[k]}}; fi
             done
             ;;
         add)
@@ -431,8 +438,14 @@ pick_row_key() {
     PICK_HELD[$1]=
     PICK_OWN[$1]=0
     if pick_csv_has "$value" "${PICK_VALUES[$1]-}"; then
-        if pick_csv_has "$value" "${PICK_OFF[$1]-}" || ! pick_keybinding_parse "${PICK_KEYBINDING_DEFAULT[$1]-}"; then return 0; fi
-        PICK_HELD[$1]=$PICK_KEYBINDING_VALUE
+        pick_csv_has "$value" "${PICK_OFF[$1]-}" && return 0
+        if pick_keybinding_fixed_key "$1" "$value"; then
+            for key in "${PICK_KEYBINDING_KEYS[@]}"; do
+                PICK_HELD[$1]="${PICK_HELD[$1]:+${PICK_HELD[$1]} | }$key"
+            done
+        elif pick_keybinding_parse "${PICK_KEYBINDING_DEFAULT[$1]-}"; then
+            PICK_HELD[$1]=$PICK_KEYBINDING_VALUE
+        fi
     elif [[ ${PICK_EDIT[$1]-} == pick_keybinding ]]; then
         pick_keybinding_split "$value"
         for key in "${PICK_KEYBINDING_KEYS[@]}"; do

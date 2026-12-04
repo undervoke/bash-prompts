@@ -98,7 +98,8 @@
 #   PICK_GROUP_COLUMNS[k] tab-separated headers in place of PICK_COLUMNS on the
 #     pages inside the group PICK_GROUP_ID[k]; the nearest such group applies.
 # Keys (pick_keybinding, and rows edited by it) additionally use:
-#   PICK_KEYBINDING_DEFAULT[i] key of a row at a fixed value that is not off.
+#   PICK_KEYBINDING_DEFAULT[i] key of a row at a fixed value that is neither
+#     off nor keys the row could hold, which hold themselves.
 #   PICK_KEYBINDING_SCOPE[i] rows compete for a key within the same scope.
 #   PICK_KEYBINDING_MAX[i] keys a row may hold, 1 (default) or 2. With 2,
 #     Edit first offers to change the keys, add one, or remove one.
