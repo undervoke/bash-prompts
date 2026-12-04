@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.24.0 - 2026-12-04
+
+- `PICK_KEYBINDING_MAX[i]=2` lets a key row hold two keys, joined with ` | ` and shown as `⌃B, ⌥B`. Edit then offers to change the keys, add a key, or remove one of two.
+- `pick_keybinding_format` shows keys joined with ` | ` separated by `, `.
+
 ## 0.23.2 - 2026-12-02
 
 - A `[` or `]` step from the rows to a page beside a side column focuses that column.
