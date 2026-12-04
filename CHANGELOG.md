@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.24.1 - 2026-12-04
+
+- A fixed value of a key row that the row could hold as its keys, such as `ctrl+b`, holds those keys instead of standing for the default. Edit then offers to add or remove a key on it, and the capture window's default button skips it.
+
 ## 0.24.0 - 2026-12-04
 
 - `PICK_KEYBINDING_MAX[i]=2` lets a key row hold two keys, joined with ` | ` and shown as `⌃B, ⌥B`. Edit then offers to change the keys, add a key, or remove one of two.
