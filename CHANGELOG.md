@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.26.1 - 2026-12-05
+
+- The submit tab keeps its actions when `PICK_VALID` excludes some rows. In 0.26.0 it showed too few of them, or none.
+
 ## 0.26.0 - 2026-12-04
 
 - `PICK_SUBMIT_ACTIONS` replaces the submit tab's Submit and Cancel with the caller's labels, in its order; `PICK_SUBMIT_CANCEL[k]=1` makes action `k` act as Cancel and the others act as Submit. Labels are read at every draw, so `PICK_ON_CHANGE` may change them.
