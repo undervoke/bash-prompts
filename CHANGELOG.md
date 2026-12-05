@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.28.1 - 2026-12-05
+
+- A value change in `pick_choices` settles the rows once after `PICK_ON_CHANGE` only when the hook changed what they settle from, so a change on a few hundred rows takes about half the time. Results are unchanged.
+
 ## 0.28.0 - 2026-12-05
 
 - `PICK_DETAIL[i]` shows dim lines below a `pick_choices` row while it has the focus: each a label, then tab-separated marks placed under the parts of the shown value.
