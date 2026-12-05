@@ -2,6 +2,12 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.28.0 - 2026-12-05
+
+- `PICK_DETAIL[i]` shows dim lines below a `pick_choices` row while it has the focus: each a label, then tab-separated marks placed under the parts of the shown value.
+- `PICK_VALUE_ERROR[i]` draws the listed parts of a row's shown value in the error color.
+- Geometric shapes and dingbats such as ✓ and ■ count as one cell, so rows that hold them no longer lose their ends.
+
 ## 0.27.0 - 2026-12-05
 
 - Edit on a row that may hold another key opens its choices in a box right below the row, not below the list. Left and Right move between them and Enter takes the highlighted one; digits and Esc work as before. In a narrow panel the choices scroll to keep the current one in view.
