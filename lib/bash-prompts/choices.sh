@@ -353,13 +353,14 @@ pick_measure_values() {
         pick_clip "${PICK_LABEL[i]}" 9999
         width=$((PICK_WIDTH + 2 + 2 * (PICK_GLEVEL[g] - PICK_GLEVEL[PICK_ROOT])))
         ((width <= PICK_LABEL_CELLS)) || PICK_LABEL_CELLS=$width
-        # Detail labels start a step inside the label and end before the value.
+        # Detail labels start a step inside the label and end two cells before
+        # the value, which follows the label column by two.
         text=${PICK_DETAIL[i]-}
         while [[ -n $text ]]; do
             line=${text%%$'\n'*}
             if [[ $line == "$text" ]]; then text=; else text=${text#*$'\n'}; fi
             pick_clip "${line%%$'\t'*}" 9999
-            width=$((PICK_WIDTH + 6 + 2 * (PICK_GLEVEL[g] - PICK_GLEVEL[PICK_ROOT])))
+            width=$((PICK_WIDTH + 4 + 2 * (PICK_GLEVEL[g] - PICK_GLEVEL[PICK_ROOT])))
             ((width <= detail)) || detail=$width
         done
         if [[ -n ${PICK_CELLS[i]-} ]]; then

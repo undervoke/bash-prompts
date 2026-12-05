@@ -335,7 +335,8 @@ pick_detail_frame() {
     # part of the value it belongs to, as pick_value_parts finds them.
     local idx=$1 indent=$2 text=${PICK_DETAIL[$1]} line row cell at j k limit=9999
     local -a marks
-    at=$PICK_VALUE_COLUMN
+    # The label and each cell take two cells after their column.
+    at=$((PICK_VALUE_COLUMN + 2))
     for k in "${!PICK_CELL_COLUMNS[@]}"; do
         ((PICK_CELL_COLUMNS[k] == 0)) || at=$((at + PICK_CELL_COLUMNS[k] + 2))
     done
