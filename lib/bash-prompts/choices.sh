@@ -114,6 +114,16 @@ pick_settle() {
         ! pick_csv_has "$value" "$off" || PICK_ON[i]=0
     done
     if ((${#PICK_KEY_ROWS[@]})); then pick_find_clashes; fi
+    [[ -z ${PICK_SETTLED-} ]] || PICK_SETTLED=$(pick_settle_state)
+}
+
+pick_settle_state() {
+    # Prints what pick_settle reads and writes. While it prints the same, a
+    # settle would change nothing.
+    declare -p PICK_LABEL PICK_VALID PICK_CHOICE PICK_CURRENT PICK_OFF PICK_WHILE_OFF \
+        PICK_VALUES PICK_DISABLED PICK_FOCUSABLE PICK_DEP_ROWS PICK_KEY_ROWS PICK_KEYBINDING_SCOPE \
+        PICK_RESULT PICK_ON PICK_MISSING PICK_WITHDRAWN PICK_SHOWN PICK_STUCK \
+        PICK_CLASH PICK_CLASH_KEY PICK_HELD PICK_HELD_AS PICK_OWN 2>/dev/null || :
 }
 
 pick_while_off() {
@@ -296,17 +306,19 @@ pick_on_change() {
     # $1 = row that took a value, or none before the first draw. Runs
     # PICK_ON_CHANGE, which may set the choices and label styles of rows; an
     # edit row keeps a choice set there as if it had been entered, and the
-    # rows settle again.
-    local i
+    # rows settle again unless the state is still the one the last settle,
+    # here or in the hook, left.
+    local i PICK_SETTLED
     local -a before=()
     [[ -n ${PICK_ON_CHANGE-} ]] || return 0
     for i in "${!PICK_CHOICE[@]}"; do before[i]=${PICK_CHOICE[i]}; done
+    PICK_SETTLED=$(pick_settle_state)
     "$PICK_ON_CHANGE" "$@"
     for i in "${!PICK_CHOICE[@]}"; do
         [[ -n ${PICK_EDIT[i]-} && ${PICK_CHOICE[i]} != "${before[i]-}" ]] || continue
         pick_keep "$i" "${PICK_CHOICE[i]}"
     done
-    pick_settle
+    [[ $(pick_settle_state) == "$PICK_SETTLED" ]] || pick_settle
 }
 
 pick_refuse_choices() {
