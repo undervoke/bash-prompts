@@ -173,6 +173,16 @@ pick_build_focus() {
         pick_link_group "$g"
         PICK_GCHILDREN[g]="${PICK_GCHILDREN[g]-} i$i"
     done
+    # An entry that opens a screen shows an empty page, after the entries
+    # with rows among its siblings.
+    for ((g=1; g<=${#PICK_GROUP_ID[@]}; g++)); do
+        pick_opens "$g" || continue
+        if [[ ${PICK_GLINKED[g]:-0} == 1 ]]; then
+            pick_err "group '${PICK_GID[g]}' opens a screen, so it holds no items or groups"
+            return 1
+        fi
+        pick_link_group "$g"
+    done
     for ((s=0; s<${#PICK_SEPARATOR_BEFORE[@]}; s++)); do
         id=${PICK_SEPARATOR_BEFORE[s]}
         i=-1
@@ -188,6 +198,11 @@ pick_build_focus() {
     pick_build_layout || return 1
     [[ $PICK_MODE == single ]] || pick_group_totals
     pick_build_rows
+}
+
+pick_opens() {
+    # Whether group $1 is an entry that opens a screen: PICK_GROUP_OPENS.
+    (($1)) && [[ ${PICK_GROUP_OPENS[$1 - 1]-} == 1 ]]
 }
 
 pick_focus_row() {

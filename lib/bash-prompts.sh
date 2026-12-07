@@ -22,6 +22,12 @@
 #   PICK_GROUP_FAVORITES[k] label of a favorites subhead atop the left column
 #     of the side container at PICK_GROUP_ID[k]. The Favorite key there moves
 #     the focused left tab under it, as 'section - label', or back.
+#   PICK_GROUP_OPENS[k] 1 makes the group at PICK_GROUP_ID[k], a tab or left
+#     tab without items, an entry that opens a screen: Toggle, Edit, or Submit
+#     on it or on its empty page returns 4 with PICK_TAB set to its ID. The
+#     caller shows its screen, may add rows or groups, and calls the prompt
+#     again, which starts on that entry with the values it returned. Such
+#     entries follow the entries with rows among their siblings.
 #   PICK_FAVORITES  left-tab group IDs under a favorites subhead, shown in
 #     the column's order: input/output, current after every return. A new one
 #     is appended; IDs not shown stay as given.
@@ -144,11 +150,13 @@
 # pick_multiselect: grouped checkboxes, retaining incoming PICK_STATE.
 #   Empty submission is valid.
 # Both return 0 submitted, 1 cancelled, 2 on invalid input or no interactive
-# terminal, 3 when a Back key was pressed. Read results on 0; on 3 they hold
-# the unsubmitted state at that moment.
+# terminal, 3 when a Back key was pressed, 4 when an entry of PICK_GROUP_OPENS
+# was opened. Read results on 0; on 3 and 4 they hold the unsubmitted state at
+# that moment.
 # pick_dependencies: retains PICK_STATE, with live prerequisites on selection,
-# empty submission and Back. Returns the same 0/1/2/3 statuses as multiselect.
-# pick_choices: one value per row, with the same 0/1/2/3 statuses. While a
+# empty submission and Back. Returns the same 0/1/2/3/4 statuses as
+# multiselect.
+# pick_choices: one value per row, with the same 0/1/2/3/4 statuses. While a
 #   prerequisite is off, a row can only stay at its current value or turn off;
 #   turning a prerequisite off uses PICK_WHILE_OFF if set, else turns the row off.
 #   A key that two rows share is refused on submission.

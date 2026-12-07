@@ -268,6 +268,13 @@ pick_build_layout() {
     PICK_SUBMIT_GROUP=-1
     pick_layout_kinds || return 1
     pick_layout_walk 0 0 -1 '' || return 1
+    for ((g=1; g<=${#PICK_GROUP_ID[@]}; g++)); do
+        pick_opens "$g" || continue
+        if [[ -z ${PICK_ENTRY_OF[g]+set} || -n ${PICK_LAYOUT_KIND[g]-} ]]; then
+            pick_err "group '${PICK_GID[g]}' opens a screen, so it needs to be a tab or left tab"
+            return 1
+        fi
+    done
     page=${PICK_FIRST_PAGE[0]:-0}
     if [[ -n ${PICK_ENTRIES[0]-} ]]; then
         # Skip the synthetic root, so an empty ID can still name a flat tab.
@@ -275,8 +282,10 @@ pick_build_layout() {
         g=$PICK_GROUP_INDEX
         if ((g > 0)); then page=${PICK_FIRST_PAGE[g]:-$page}; fi
     fi
-    if [[ $PICK_MODE == single ]] && ((PICK_INITIAL_INDEX >= 0)); then page=${PICK_ITEM_PAGE[PICK_INITIAL_INDEX]:-$page}; fi
+    if [[ $PICK_MODE == single ]] && ((PICK_INITIAL_INDEX >= 0)) && ! pick_opens "$page"; then page=${PICK_ITEM_PAGE[PICK_INITIAL_INDEX]:-$page}; fi
     pick_layout_path "$page"
+    # Back from the screen an entry opened, the focus is on that entry.
+    if pick_opens "$page"; then PICK_LAYOUT_FOCUS=${#PICK_PATH[@]}; fi
 }
 
 pick_on_submit_page() {
@@ -288,6 +297,12 @@ pick_at_side_submit() {
     # The last entry of a root side container shows no page of its own.
     [[ ${PICK_LAYOUT_KIND[0]-} == side ]] && ((PICK_SUBMIT_GROUP >= 0)) &&
         ((PICK_ENTRY_AT[0] == PICK_ENTRY_POS[PICK_SUBMIT_GROUP]))
+}
+
+pick_at_opens() {
+    # Whether the focus is on an entry that opens a screen, or on its empty
+    # page. The side submit item leaves the page before it on the path.
+    ((!PICK_LAYOUT_FOCUS || PICK_LAYOUT_FOCUS == ${#PICK_PATH[@]})) && pick_opens "$PICK_ROOT" && ! pick_at_side_submit
 }
 
 pick_show_page() {
@@ -497,6 +512,9 @@ pick_layout_action() {
         return 0
     fi
     if [[ $PICK_PRESSED == Esc || $PICK_KEY_ACTION == cancel ]] && ((level != 1)); then PICK_KEY_ACTION=leave; return 0; fi
+    if pick_at_opens; then
+        case $PICK_KEY_ACTION in toggle|edit|submit) PICK_KEY_ACTION=opens; return 0 ;; esac
+    fi
     if ((!level)); then
         kind=${PICK_LAYOUT_KIND[${PICK_PATH[depth - 1]}]}
         case $PICK_KEY_ACTION in

@@ -46,7 +46,8 @@ pick_interact() {
         PICK_FAVORITE_KEYS=${PICK_KEY_HELP[${#PICK_KEY_HELP[@]} - 1]}
         unset 'PICK_KEY_HELP[${#PICK_KEY_HELP[@]} - 1]'
     fi
-    ((${#PICK_FOCUS[@]})) || { pick_err "no selectable items"; return 2; }
+    # Back from an entry's screen, the prompt starts on that entry's empty page.
+    ((${#PICK_FOCUS[@]})) || pick_opens "$PICK_ROOT" || { pick_err "no selectable items"; return 2; }
     PICK_CURSOR=0
     if [[ $PICK_MODE == single ]]; then
         for ((i=0; i<${#PICK_FOCUS[@]}; i++)); do
@@ -165,6 +166,7 @@ pick_interact() {
             clear) pick_action clear ;;
             cancel) if [[ ${PICK_BACK:-0} == 1 ]]; then rc=3; else rc=1; fi; break ;;
             back) rc=3; break ;;
+            opens) rc=4; break ;;
             submit)
                 if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
                 if [[ $PICK_MODE == single ]] && ((${#PICK_FOCUS[@]})) && ! pick_focusable "${PICK_FOCUS[PICK_CURSOR]}"; then

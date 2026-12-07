@@ -89,6 +89,15 @@ pick_hint() {
             verbs[12]=open
         fi
     fi
+    if ((!PICK_CONFIRMING)) && pick_at_opens; then
+        # Toggle, Edit, and Submit all open the entry's screen.
+        verbs[6]=-; verbs[7]=-; verbs[8]=-; verbs[9]=-; verbs[12]=open
+        for i in 8 9; do
+            [[ ${help[i]} != off ]] || continue
+            [[ ${help[12]} == off ]] && help[12]=${help[i]} || help[12]="${help[12]}/${help[i]}"
+        done
+        if ((level)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side ]]; then verbs[17]=-; fi
+    fi
     if ((PICK_REVIEW_FOCUS)); then
         move=scroll
         verbs=(up down prev next - - - - - - - - - - - back - -)

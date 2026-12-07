@@ -54,8 +54,8 @@ fi
 ```
 
 Every prompt returns `0` on submit, `1` on cancel, `2` on invalid input or
-without an interactive terminal, and `3` on Back, when its outputs hold the
-unsubmitted state. `pick_run`, kept for compatibility, returns only `0` or `1`.
+without an interactive terminal, `3` on Back, and `4` when an entry that opens
+a screen was chosen; on `3` and `4` its outputs hold the unsubmitted state. `pick_run`, kept for compatibility, returns only `0` or `1`.
 
 The prompt draws at the cursor and erases itself when it ends, so start it on a
 fresh line and print results afterwards. `pick_screen <command>` runs a flow of
