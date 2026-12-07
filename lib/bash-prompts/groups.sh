@@ -66,6 +66,7 @@ pick_walk_group() {
                 fi
                 ;;
             i*)
+                [[ ${PICK_HIDDEN[${node#i}]-} != 1 ]] || continue
                 [[ ${2:-0} != 1 || -z ${PICK_SEARCH_HIDDEN[${node#i}]-} ]] || continue
                 PICK_FOCUS[${#PICK_FOCUS[@]}]=${node#i}
                 ;;
@@ -317,7 +318,7 @@ pick_count_groups() {
     local -a sel=()
     for i in "${!PICK_IGROUP[@]}"; do
         if [[ $PICK_MODE == choices ]]; then
-            [[ ${PICK_RESULT[i]} != "${PICK_CURRENT[i]}" ]] || continue
+            [[ ${PICK_RESULT[i]} != "${PICK_CURRENT[i]}" && ${PICK_HIDDEN[i]-} != 1 ]] || continue
         else [[ ${PICK_STATE[i]:-0} == 1 ]] || continue; fi
         g=${PICK_IGROUP[i]}
         sel[g]=$((${sel[g]:-0} + 1))

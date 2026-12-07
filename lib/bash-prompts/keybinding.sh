@@ -460,12 +460,13 @@ pick_row_key() {
 pick_find_clashes() {
     # Fills PICK_CLASH with the rows that share one of a row's keys, and
     # PICK_CLASH_KEY with the first such key. Rows that all hold a fixed value
-    # keep what they were given.
+    # keep what they were given; hidden rows are left out.
     local i j k key tag seen=$'\n'
     local -a tags=() rows=()
     PICK_CLASH=()
     PICK_CLASH_KEY=()
     for i in "${PICK_KEY_ROWS[@]}"; do
+        [[ ${PICK_HIDDEN[i]-} != 1 ]] || continue
         [[ ${PICK_HELD_AS[i]-} == "${PICK_RESULT[i]}" && -n ${PICK_HELD_AS[i]+set} ]] || pick_row_key "$i"
         [[ -n ${PICK_HELD[i]} ]] || continue
         pick_keybinding_split "${PICK_HELD[i]}"

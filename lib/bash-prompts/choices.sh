@@ -120,7 +120,7 @@ pick_settle() {
 pick_settle_state() {
     # Prints what pick_settle reads and writes. While it prints the same, a
     # settle would change nothing.
-    declare -p PICK_LABEL PICK_VALID PICK_CHOICE PICK_CURRENT PICK_OFF PICK_WHILE_OFF \
+    declare -p PICK_LABEL PICK_VALID PICK_HIDDEN PICK_CHOICE PICK_CURRENT PICK_OFF PICK_WHILE_OFF \
         PICK_VALUES PICK_DISABLED PICK_FOCUSABLE PICK_DEP_ROWS PICK_KEY_ROWS PICK_KEYBINDING_SCOPE \
         PICK_RESULT PICK_ON PICK_MISSING PICK_WITHDRAWN PICK_SHOWN PICK_STUCK \
         PICK_CLASH PICK_CLASH_KEY PICK_HELD PICK_HELD_AS PICK_OWN 2>/dev/null || :
@@ -226,7 +226,7 @@ pick_follow_link() {
     # $1 = row; opens the page of the row its PICK_LINK names and focuses it.
     local j
     pick_find_id_into "${PICK_LINK[$1]}" j
-    ((j >= 0)) || return 0
+    ((j >= 0)) && [[ ${PICK_HIDDEN[j]-} != 1 ]] || return 0
     pick_show_page "${PICK_ITEM_PAGE[j]:-0}"
     PICK_LAYOUT_FOCUS=0
     pick_search_cursor "$j"
@@ -278,13 +278,14 @@ pick_edit_value() {
 pick_take_value() {
     # $1 = row, $2 = picked value; says what else it changed and whether the
     # key is taken, after any warning already shown.
-    local idx=$1 i changed=0 also= notes=
+    local idx=$1 i changed=0 also= notes= hidden="${!PICK_HIDDEN[*]}=${PICK_HIDDEN[*]}"
     local -a before=("${PICK_RESULT[@]}")
     PICK_CHOICE[idx]=$2
     PICK_COUNTS_DIRTY=1
     [[ -z ${PICK_EDIT[idx]-} ]] || pick_keep "$idx" "$2"
     pick_settle
     pick_on_change "$idx"
+    [[ "${!PICK_HIDDEN[*]}=${PICK_HIDDEN[*]}" == "$hidden" ]] || pick_rebuild_rows
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         [[ ${PICK_RESULT[i]} != "${before[i]}" ]] || continue
         changed=1
@@ -302,12 +303,24 @@ pick_take_value() {
     [[ -z $notes ]] || pick_message "$PICK_STYLE_WARNING" "${PICK_MSG:+$PICK_MSG }$notes"
 }
 
+pick_rebuild_rows() {
+    # Shows the rows again after PICK_ON_CHANGE hid or showed some, keeping
+    # the focus on its row while that stays shown.
+    local idx=${PICK_FOCUS[PICK_CURSOR]-} k
+    pick_build_rows
+    for ((k=0; k<${#PICK_FOCUS[@]}; k++)); do
+        [[ ${PICK_FOCUS[k]} != "$idx" ]] || { PICK_CURSOR=$k; return 0; }
+    done
+    PICK_CURSOR=0
+    pick_normalize_cursor
+}
+
 pick_on_change() {
     # $1 = row that took a value, or none before the first draw. Runs
-    # PICK_ON_CHANGE, which may set the choices and label styles of rows; an
-    # edit row keeps a choice set there as if it had been entered, and the
-    # rows settle again unless the state is still the one the last settle,
-    # here or in the hook, left.
+    # PICK_ON_CHANGE, which may set the choices, label styles, and hidden
+    # flags of rows; an edit row keeps a choice set there as if it had been
+    # entered, and the rows settle again unless the state is still the one
+    # the last settle, here or in the hook, left.
     local i PICK_SETTLED
     local -a before=()
     [[ -n ${PICK_ON_CHANGE-} ]] || return 0

@@ -66,6 +66,9 @@
 #     Only PICK_OFF values can override it while it applies. With prerequisites
 #     on, a choice of this value falls back to the first value in PICK_VALUES.
 #   PICK_RESULT[i]  output: value in effect after prerequisites.
+#   PICK_HIDDEN[i]  1 hides a row: it is not drawn, takes no focus, and is
+#     left out of the key check and the list of changes. It keeps its value
+#     and stays a prerequisite.
 #   PICK_EDIT[i]    function that Edit runs with the row index, such as
 #     pick_keybinding. It reads and sets PICK_VALUE and returns 0 to change the
 #     row. PICK_VALUES are then fixed values beside the edited one, and
@@ -87,8 +90,8 @@
 #   PICK_ON_CHANGE  function run with the row index after a row takes a value,
 #     and once without one before the first draw, with PICK_RESULT settled.
 #     It may set PICK_CHOICE of any row, which an edit row keeps as if it had
-#     been entered, and PICK_LABEL_STYLE; the rows then settle again and show
-#     again. Its own changes do not run it again.
+#     been entered, PICK_LABEL_STYLE, and PICK_HIDDEN; the rows then settle
+#     again and show again. Its own changes do not run it again.
 #   PICK_SUBMIT_TAB empty root group shown as the last entry: a tab with
 #     Submit and Cancel rows, or a side item that submits on Toggle or Edit.
 #   PICK_SUBMIT_ACTIONS labels of the submit tab's rows, in order, in place of
