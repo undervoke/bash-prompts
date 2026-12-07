@@ -2,6 +2,11 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.29.0 - 2026-12-07
+
+- `PICK_HIDDEN[i]=1` hides a `pick_choices` row, and `PICK_ON_CHANGE` may set it, so a row can show only while another row calls for it. A hidden row takes no focus and is left out of the key check and the list of changes; it keeps its value and stays a prerequisite.
+- `PICK_GROUP_OPENS[k]=1` makes a tab or left tab without items an entry that opens a screen: Toggle, Edit, or Submit on it returns `4` with `PICK_TAB` set to its ID. The caller shows its screen, may add rows or groups, and calls the prompt again, which starts on that entry with the values it returned.
+
 ## 0.28.1 - 2026-12-05
 
 - A value change in `pick_choices` settles the rows once after `PICK_ON_CHANGE` only when the hook changed what they settle from, so a change on a few hundred rows takes about half the time. Results are unchanged.
