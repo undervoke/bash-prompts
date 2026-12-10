@@ -80,10 +80,11 @@ pick_hint() {
             if pick_at_side_submit; then
                 if ! pick_inplace_review || [[ $PICK_REVIEW_STATE == running ]]; then verbs[15]=-; fi
                 verbs[6]=submit
-                if [[ ${help[7]} != off ]]; then
-                    [[ ${help[6]} == off ]] && help[6]=${help[7]} || help[6]="${help[6]}/${help[7]}"
-                    help[7]=off
-                fi
+                for i in 7 10; do
+                    [[ ${help[i]} != off ]] || continue
+                    [[ ${help[6]} == off ]] && help[6]=${help[i]} || help[6]="${help[6]}/${help[i]}"
+                    help[i]=off
+                done
             fi
         else
             verbs[10]=open
@@ -97,6 +98,12 @@ pick_hint() {
             [[ ${help[10]} == off ]] && help[10]=${help[i]} || help[10]="${help[10]}/${help[i]}"
         done
         if ((level)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side ]]; then verbs[15]=-; fi
+    fi
+    if [[ ${verbs[10]} == submit && ${help[10]} != off ]] && ((PICK_SUBMIT_GROUP >= 0)); then
+        # Submit acts on the focused row, as Toggle or Edit does.
+        if [[ ${help[7]} != off ]]; then i=7; else i=6; fi
+        [[ ${help[i]} == off ]] && help[i]=${help[10]} || help[i]="${help[i]}/${help[10]}"
+        verbs[10]=-
     fi
     if ((PICK_REVIEW_FOCUS)); then
         move=scroll

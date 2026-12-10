@@ -16,9 +16,6 @@ PICK_CONFIRM_PROMPT='Apply these key changes?'
 PICK_TAB=find
 PICK_COLUMNS=('' 'Default key' 'Keybinding')
 PICK_COLUMN_ALIGN=(left center center)
-PICK_KEYS_TOGGLE=(Space)
-PICK_KEYS_EDIT=(Enter)
-PICK_KEYS_SUBMIT=()
 PICK_ON_CHANGE=on_change
 
 PICK_ID=() PICK_LABEL=() PICK_GROUP=() PICK_VALUES=() PICK_CURRENT=() PICK_EDIT=() PICK_CELLS=()

@@ -20,8 +20,6 @@ pick_group apply 'Apply'
 
 PICK_TAB=editor
 PICK_SUBMIT_TAB=apply
-PICK_KEYS_TOGGLE=(Space Enter)
-PICK_KEYS_SUBMIT=()
 PICK_CONFIRM_PROMPT='Save workspace settings?'
 PICK_ID=(theme format save numbers wrap login restore sync)
 PICK_LABEL=('Theme' 'Format on save' 'Auto-save' 'Line numbers' 'Word wrap' 'Login shell' 'Restore sessions' 'Sync settings')

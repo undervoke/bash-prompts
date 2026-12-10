@@ -36,8 +36,6 @@ pick_group submit 'Submit'
 PICK_SUBTABS=(keys)
 PICK_SUBMIT_TAB=submit
 PICK_CONFIRM_PROMPT='Apply these settings?'
-PICK_KEYS_TOGGLE=(Space Enter)
-PICK_KEYS_SUBMIT=()
 PICK_TAB=desktop
 
 PICK_ID=() PICK_LABEL=() PICK_GROUP=() PICK_VALUES=() PICK_OFF=()

@@ -233,10 +233,17 @@ pick_follow_link() {
 }
 
 pick_page_action() {
-    # On the submit page Toggle and Edit run the focused action.
-    pick_on_submit_page || return 0
+    # Submit acts on the focused row too wherever a submit entry exists, so
+    # only that entry submits: on the submit page it runs the focused
+    # action, and elsewhere it edits the row.
+    if ! pick_on_submit_page; then
+        if [[ $PICK_KEY_ACTION == submit ]] && ((PICK_SUBMIT_GROUP >= 0 && !PICK_LAYOUT_FOCUS)) && ! pick_at_side_submit; then
+            PICK_KEY_ACTION=edit
+        fi
+        return 0
+    fi
     case $PICK_KEY_ACTION in
-        toggle|edit)
+        toggle|edit|submit)
             PICK_SUBMIT_CHOSEN=$PICK_CURSOR
             if pick_submit_action "$PICK_CURSOR"; then PICK_KEY_ACTION=submit
             else PICK_KEY_ACTION=cancel; fi

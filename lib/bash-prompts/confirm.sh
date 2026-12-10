@@ -196,8 +196,7 @@ pick_review_action() {
         # when the user re-enters its page or asks to submit again.
         case $PICK_PRESSED in Esc|Backspace) return 1 ;; esac
         case $action in
-            submit) ;;
-            toggle|edit) ((side || PICK_LAYOUT_FOCUS)) || pick_submit_action "$PICK_CURSOR" || return 1 ;;
+            toggle|edit|submit) ((side || PICK_LAYOUT_FOCUS)) || pick_submit_action "$PICK_CURSOR" || return 1 ;;
             right) ((side)) || return 1 ;;
             down) ((!side && PICK_LAYOUT_FOCUS)) || return 1 ;;
             *) return 1 ;;

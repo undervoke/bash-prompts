@@ -172,12 +172,7 @@ pick_interact() {
                 elif [[ $PICK_MODE == dependencies && ${PICK_ALLOW_EMPTY:-0} == 0 && $(pick_sel_count) == 0 ]]; then pick_message "$PICK_STYLE_ERROR" "Check at least one item to submit."
                 elif [[ $PICK_MODE == choices ]] && pick_refuse_choices; then :
                 elif pick_inplace_review; then
-                    if ! pick_at_submit_entry; then
-                        PICK_MSG=
-                        pick_open_entry "$PICK_SUBMIT_GROUP"
-                        if pick_on_submit_page; then PICK_LAYOUT_FOCUS=0; PICK_CURSOR=0; fi
-                        pending=0
-                    elif [[ $PICK_REVIEW_STATE == ready ]]; then rc=0; break; fi
+                    if [[ $PICK_REVIEW_STATE == ready ]]; then rc=0; break; fi
                 elif [[ $PICK_MODE == choices && -n ${PICK_CONFIRM_PROMPT-} ]]; then pick_confirm_open; pending=0
                 else rc=0; break; fi
                 ;;
