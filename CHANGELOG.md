@@ -2,6 +2,16 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.30.0 - 2026-12-10
+
+Columns, Enter, and keys now follow teakit 0.19.0.
+
+- A left column reads as a plain list until its panel is shown. The prompt starts on the outermost column with its panel hidden; Space shows or hides it, Right, `e`, and Enter show it and go in, and Esc hides it before leaving. `PICK_GROUP_DESCRIPTION[k]` shows beside a left tab while the panel is hidden.
+- With `PICK_SUBMIT_TAB`, the submit entry is the only way to submit. Enter on other rows does what `e` does, and on the submit tab it runs the focused row, so Enter on Cancel cancels.
+- `[` and `]`, `PICK_KEYS_PREV_TAB` and `PICK_KEYS_NEXT_TAB`, are removed; Left and Right switch tabs and buttons.
+
+To update, drop `PICK_KEYS_TOGGLE` or `PICK_KEYS_EDIT` bindings to Enter and `PICK_KEYS_SUBMIT=()` that only kept Enter from submitting below a submit entry, and set descriptions on left tabs where the column should say what each holds.
+
 ## 0.29.0 - 2026-12-07
 
 - `PICK_HIDDEN[i]=1` hides a `pick_choices` row, and `PICK_ON_CHANGE` may set it, so a row can show only while another row calls for it. A hidden row takes no focus and is left out of the key check and the list of changes; it keeps its value and stays a prerequisite.
