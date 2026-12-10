@@ -190,7 +190,6 @@
 # Optional keys (arrays; assign after sourcing, each replaces its action's keys):
 #   PICK_KEYS_UP=(Up k)          PICK_KEYS_DOWN=(Down j)
 #   PICK_KEYS_PREV_GROUP=(PgUp)  PICK_KEYS_NEXT_GROUP=(PgDn)
-#   PICK_KEYS_PREV_TAB=('[')     PICK_KEYS_NEXT_TAB=(']')
 #   PICK_KEYS_LEFT=(Left h)      PICK_KEYS_RIGHT=(Right l)
 #   PICK_KEYS_PREV_VALUE=()      PICK_KEYS_NEXT_VALUE=()
 #   PICK_KEYS_TOGGLE=(Space)     PICK_KEYS_EDIT=(e)
@@ -222,11 +221,8 @@
 # first entry or Left reaches its parent. Up from the first row focuses the
 # innermost tab bar; Left from rows focuses their left column instead, when
 # that is the innermost container. Esc and the Cancel keys go out a level,
-# or cancel at the top, returning 3 with PICK_BACK. Prev/next tab steps
-# through root entries in order, expanding tabs at any depth; each side
-# container below the root is one step and reopens at its remembered entry.
-# All and Clear bindings apply only to multiselect and dependencies; tab
-# bindings only with PICK_TABS or PICK_LEFTTABS.
+# or cancel at the top, returning 3 with PICK_BACK.
+# All and Clear bindings apply only to multiselect and dependencies.
 # Back applies to every entry point but pick_run.
 #
 # Styles are fixed by role: bold cyan title, cyan group headers, bold focused
@@ -342,8 +338,6 @@ PICK_PAGE_NAME=()
 PICK_ITEM_PAGE=()
 PICK_PATH=()
 PICK_LAYOUT_FOCUS=0
-PICK_NAV_GROUPS=()
-PICK_NAV_UNIT=()
 PICK_FAV_LABEL=()
 PICK_FAV_BASE=()
 PICK_FAV_ON=()
@@ -478,8 +472,6 @@ PICK_KEYS_UP=(Up k)
 PICK_KEYS_DOWN=(Down j)
 PICK_KEYS_PREV_GROUP=(PgUp)
 PICK_KEYS_NEXT_GROUP=(PgDn)
-PICK_KEYS_PREV_TAB=('[')
-PICK_KEYS_NEXT_TAB=(']')
 PICK_KEYS_LEFT=(Left h)
 PICK_KEYS_RIGHT=(Right l)
 PICK_KEYS_PREV_VALUE=()

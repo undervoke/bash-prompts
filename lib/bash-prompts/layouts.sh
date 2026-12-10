@@ -126,17 +126,14 @@ pick_layout_page_items() {
 }
 
 pick_layout_walk() {
-    # $1 = group, $2 = number of enclosing containers, $3 = collapsed
-    # side unit (-1 if none), $4 = labels of the enclosing entries.
-    local g=$1 depth=$2 unit=$3 names=$4 kind=${PICK_LAYOUT_KIND[$1]-} what=tab e h k IFS=' '
+    # $1 = group, $2 = number of enclosing containers, $3 = labels of the
+    # enclosing entries.
+    local g=$1 depth=$2 names=$3 kind=${PICK_LAYOUT_KIND[$1]-} what=tab e h k IFS=' '
     local -a children=() entries=() sections=()
     if [[ -z $kind ]]; then
         PICK_FIRST_PAGE[g]=$g
         PICK_PAGE_NAME[g]=$names
         pick_layout_page_items "$g" "$g"
-        ((depth)) || return 0
-        if ((unit < 0)); then unit=${#PICK_NAV_GROUPS[@]}; PICK_NAV_GROUPS+=("$g"); fi
-        PICK_NAV_UNIT[g]=$unit
         return 0
     fi
     if ((depth >= 4)); then
@@ -160,7 +157,6 @@ pick_layout_walk() {
             PICK_FAV_BASE[g]="${entries[*]}"
             pick_favorite_order "$g"
         fi
-        if ((depth && unit < 0)); then unit=${#PICK_NAV_GROUPS[@]}; PICK_NAV_GROUPS+=("$g"); fi
     fi
     if ((!g)); then
         pick_layout_submit || return 1
@@ -174,8 +170,8 @@ pick_layout_walk() {
         PICK_ENTRY_POS[e]=$k
         # The side submit item has no page; the tabs submit entry does.
         if [[ $kind == side ]] && ((e == PICK_SUBMIT_GROUP)); then continue; fi
-        if ((depth)); then pick_layout_walk "$e" "$((depth + 1))" "$unit" "$names: ${PICK_GLABEL[e]}" || return 1
-        else pick_layout_walk "$e" 1 "$unit" "${PICK_GLABEL[e]}" || return 1; fi
+        if ((depth)); then pick_layout_walk "$e" "$((depth + 1))" "$names: ${PICK_GLABEL[e]}" || return 1
+        else pick_layout_walk "$e" 1 "${PICK_GLABEL[e]}" || return 1; fi
         PICK_FIRST_PAGE[g]=${PICK_FIRST_PAGE[g]-${PICK_FIRST_PAGE[e]}}
         if [[ $kind == side ]]; then
             h=${PICK_GPARENT[e]}
@@ -261,13 +257,12 @@ pick_build_layout() {
     local g page
     PICK_ENTRIES=(); PICK_ENTRY_AT=(); PICK_ENTRY_OF=(); PICK_ENTRY_POS=()
     PICK_FIRST_PAGE=(); PICK_PAGE_NAME=(); PICK_ITEM_PAGE=()
-    PICK_NAV_GROUPS=(); PICK_NAV_UNIT=()
     PICK_FAV_LABEL=(); PICK_FAV_BASE=(); PICK_FAV_ON=()
     PICK_PAGE_CURSOR=(); PICK_PAGE_OFFSET=()
     PICK_LAYOUT_FOCUS=0
     PICK_SUBMIT_GROUP=-1
     pick_layout_kinds || return 1
-    pick_layout_walk 0 0 -1 '' || return 1
+    pick_layout_walk 0 0 '' || return 1
     for ((g=1; g<=${#PICK_GROUP_ID[@]}; g++)); do
         pick_opens "$g" || continue
         if [[ -z ${PICK_ENTRY_OF[g]+set} || -n ${PICK_LAYOUT_KIND[g]-} ]]; then
@@ -354,32 +349,6 @@ pick_open_entry() {
         g=${entries[PICK_ENTRY_AT[g]]}
     done
     pick_show_page "$g"
-}
-
-pick_switch_page() {
-    # $1 = -1 for the previous navigation unit, 1 for the next.
-    local n=${#PICK_NAV_GROUPS[@]} page=${PICK_FIRST_PAGE[PICK_ROOT]:-$PICK_ROOT} at k
-    if ((PICK_SEARCH_EMPTY == 0 && PICK_SUBMIT_GROUP >= 0)) && [[ ${PICK_LAYOUT_KIND[0]-} == side ]]; then
-        if pick_at_side_submit; then PICK_ENTRY_AT[0]=0; PICK_LAYOUT_FOCUS=0
-        else pick_open_entry "$PICK_SUBMIT_GROUP"; fi
-        return 0
-    fi
-    ((n)) || return 0
-    at=${PICK_NAV_UNIT[page]:-0}
-    if [[ -z ${PICK_SEARCH_COUNT[0]+set} ]]; then
-        pick_open_entry "${PICK_NAV_GROUPS[(at + $1 + n) % n]}"
-    else
-        for ((k=0; k<n; k++)); do
-            at=$(((at + $1 + n) % n))
-            if pick_search_nav_destination "$at"; then pick_show_page "$PICK_SEARCH_DEST"; break; fi
-        done
-    fi
-    # Focus that stays on the rows moves to the innermost side column on
-    # the path, so a page beside a column opens at its left edge.
-    ((!PICK_LAYOUT_FOCUS && PICK_ROOT != page)) || return 0
-    for ((k=${#PICK_PATH[@]}; k>0; k--)); do
-        if [[ ${PICK_LAYOUT_KIND[${PICK_PATH[k - 1]}]} == side ]]; then PICK_LAYOUT_FOCUS=$k; break; fi
-    done
 }
 
 pick_move_entry() {

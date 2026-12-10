@@ -154,8 +154,6 @@ pick_interact() {
             next_turn) PICK_MSG=; pick_turn_entry 1 ;;
             prev_group) PICK_MSG=; pick_jump_group -1 ;;
             next_group) PICK_MSG=; pick_jump_group 1 ;;
-            prev_tab) PICK_MSG=; pick_switch_page -1 ;;
-            next_tab) PICK_MSG=; pick_switch_page 1 ;;
             toggle) if [[ $PICK_MODE == choices ]]; then pick_change_value; else pick_action toggle; fi ;;
             edit) pick_edit_row ;;
             favorite) if pick_favorite_column; then PICK_MSG=; pick_toggle_favorite; fi ;;
@@ -277,7 +275,7 @@ pick_leave() {
     local -a PICK_VALUES=() PICK_CURRENT=() PICK_CHOICE=() PICK_OFF=() PICK_WHILE_OFF=() PICK_RESULT=()
     local -a PICK_COLUMNS=() PICK_COLUMN_ALIGN=() PICK_GROUP_COLUMNS=() PICK_HEADS=() PICK_CELLS=() PICK_FORMAT=() PICK_LABEL_STYLE=() PICK_DETAIL=() PICK_VALUE_ERROR=()
     local -a PICK_KEYS_UP=(Up k) PICK_KEYS_DOWN=(Down j) PICK_KEYS_SUBMIT=(Enter) PICK_KEYS_CANCEL=(q Q Esc)
-    local -a PICK_KEYS_PREV_GROUP=() PICK_KEYS_NEXT_GROUP=() PICK_KEYS_PREV_TAB=() PICK_KEYS_NEXT_TAB=() PICK_KEYS_LEFT=() PICK_KEYS_RIGHT=()
+    local -a PICK_KEYS_PREV_GROUP=() PICK_KEYS_NEXT_GROUP=() PICK_KEYS_LEFT=() PICK_KEYS_RIGHT=()
     local -a PICK_KEYS_PREV_VALUE=() PICK_KEYS_NEXT_VALUE=() PICK_KEYS_TOGGLE=() PICK_KEYS_EDIT=() PICK_KEYS_ALL=() PICK_KEYS_CLEAR=()
     local -a PICK_KEYS_BACK=() PICK_KEYS_LEAVE=() PICK_KEYS_SEARCH=()
     pick_select || rc=$?

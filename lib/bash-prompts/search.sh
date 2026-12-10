@@ -158,21 +158,6 @@ pick_search_destination() {
     PICK_SEARCH_DEST=$g
 }
 
-pick_search_nav_destination() {
-    local unit=$1 g=${PICK_NAV_GROUPS[$1]} first
-    if pick_search_destination "$g"; then return 0; fi
-    while [[ -n ${PICK_ENTRY_OF[g]+set} ]]; do
-        g=${PICK_ENTRY_OF[g]}
-        [[ -n ${PICK_SEARCH_QUERY[g]-} ]] || continue
-        first=${PICK_FIRST_PAGE[g]}
-        if ((unit == PICK_NAV_UNIT[first] && ${PICK_SEARCH_REACH[g]:-0} && !${PICK_SEARCH_COUNT[g]:-0})); then
-            PICK_SEARCH_DEST=$g
-            return 0
-        fi
-    done
-    return 1
-}
-
 pick_search_refresh() {
     local box=$PICK_SEARCH_DIRTY page=$PICK_ROOT old=$PICK_ROOT row=${PICK_FOCUS[PICK_CURSOR]:--1} offset=$PICK_OFFSET
     local same=0 i

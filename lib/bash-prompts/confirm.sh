@@ -25,7 +25,7 @@ pick_confirm_action() {
     case $action in
         up) ((PICK_CONFIRM_OFFSET == 0)) || PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET - 1)) ;;
         down) PICK_CONFIRM_OFFSET=$((PICK_CONFIRM_OFFSET + 1)) ;;
-        left|right|prev_value|next_value|prev_tab|next_tab) PICK_CONFIRM_AT=$((1 - PICK_CONFIRM_AT)) ;;
+        left|right|prev_value|next_value) PICK_CONFIRM_AT=$((1 - PICK_CONFIRM_AT)) ;;
         choose)
             if ((PICK_CONFIRM_AT == 0)); then PICK_KEY_ACTION=confirmed
             else PICK_CONFIRMING=0; fi
@@ -153,7 +153,7 @@ pick_review_wait() {
         pick_key_action "$PICK_PRESSED"
         case $PICK_PRESSED in Esc|Backspace) pick_review_cancel; return 0 ;; esac
         case $PICK_KEY_ACTION in
-            prev_tab|next_tab|leave|cancel|back) pick_review_cancel; return 0 ;;
+            leave|cancel|back) pick_review_cancel; return 0 ;;
             up|down)
                 if pick_at_side_submit; then pick_review_cancel; fi
                 return 0
@@ -187,7 +187,7 @@ pick_review_action() {
                 ;;
             left) if ((side)); then PICK_REVIEW_FOCUS=0; fi ;;
             leave) PICK_REVIEW_FOCUS=0; if ((!side)); then PICK_KEY_ACTION=leave; fi ;;
-            prev_tab|next_tab|back) PICK_REVIEW_FOCUS=0; PICK_KEY_ACTION=$action ;;
+            back) PICK_REVIEW_FOCUS=0; PICK_KEY_ACTION=$action ;;
         esac
         return 0
     fi

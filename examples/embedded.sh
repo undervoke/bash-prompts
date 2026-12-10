@@ -2,8 +2,8 @@
 # Left tabs inside a sub-tab, beside ordinary tabs and sub-tabs. The Shared
 # actions sub-tab holds a column of actions under their categories, each
 # opening into a panel of key rows with column headers of its own; Esc, and Up
-# from the first action, leave the column for the sub-tabs, and [ ] move past
-# it. The unified key sets the key of every application that is not locked.
+# from the first action, leave the column for the sub-tabs. The unified key
+# sets the key of every application that is not locked.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
 
