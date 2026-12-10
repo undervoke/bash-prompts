@@ -25,7 +25,7 @@ pick_interact() {
     local PICK_REVIEW_TITLE=${PICK_CONFIRM_PROMPT-}
     local -a PICK_SIGNALS=(INT TERM)
     local -a PICK_SIDE_LINES=() PICK_SIDE_ROW=() PICK_SIDE_WIDTH=() PICK_SIDE_ENTRIES=()
-    local -a PICK_SIDE_TEXT=() PICK_SIDE_COLS=() PICK_SIDE_FIT=()
+    local -a PICK_SIDE_TEXT=() PICK_SIDE_COLS=() PICK_SIDE_FIT=() PICK_SIDE_SHOWN=()
     local -a PICK_CLIP_MAP=() PICK_CLIP_KEYS=() PICK_CLIP_TEXT=() PICK_CLIP_WIDTH=()
     local PICK_SEARCH_ENABLED=0 PICK_SEARCH_EDIT=-1 PICK_SEARCH_RETURN_GROUP=-1 PICK_SEARCH_DIRTY=-1 PICK_SEARCH_EMPTY=-1
     local PICK_SEARCH_NEAREST=-1 PICK_SEARCH_KEYS=off PICK_SEARCH_PENDING=0 PICK_SEARCH_BYTE= PICK_SEARCH_TAIL= PICK_SEARCH_DEST=-1
@@ -91,6 +91,7 @@ pick_interact() {
             [[ $PICK_REVIEW_STATE != paused ]] || PICK_REVIEW_STATE=
         fi
         if ((!pending)); then
+            pick_side_reveal
             # A refused render ends the session instead of waiting for input.
             pick_render || { rc=1; break; }
             if [[ -n ${PICK_GOT_SIGNAL:-} ]]; then rc=1; break; fi
@@ -148,6 +149,7 @@ pick_interact() {
             down) PICK_MSG=; pick_move_down ;;
             leave) PICK_MSG=; pick_focus_out ;;
             open) PICK_MSG=; pick_focus_in ;;
+            panel) PICK_MSG=; pick_side_panel ;;
             prev_entry) PICK_MSG=; pick_move_entry -1 ;;
             next_entry) PICK_MSG=; pick_move_entry 1 ;;
             prev_turn) PICK_MSG=; pick_turn_entry -1 ;;

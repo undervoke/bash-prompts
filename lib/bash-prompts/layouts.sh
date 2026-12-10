@@ -279,8 +279,27 @@ pick_build_layout() {
     fi
     if [[ $PICK_MODE == single ]] && ((PICK_INITIAL_INDEX >= 0)) && ! pick_opens "$page"; then page=${PICK_ITEM_PAGE[PICK_INITIAL_INDEX]:-$page}; fi
     pick_layout_path "$page"
-    # Back from the screen an entry opened, the focus is on that entry.
-    if pick_opens "$page"; then PICK_LAYOUT_FOCUS=${#PICK_PATH[@]}; fi
+    # Back from the screen an entry opened, the focus is on that entry;
+    # otherwise it starts on the outermost column, whose panel is hidden.
+    if pick_opens "$page"; then PICK_LAYOUT_FOCUS=${#PICK_PATH[@]}; return 0; fi
+    for ((g=0; g<${#PICK_PATH[@]}; g++)); do
+        if [[ ${PICK_LAYOUT_KIND[${PICK_PATH[g]}]} == side ]]; then PICK_LAYOUT_FOCUS=$((g + 1)); break; fi
+    done
+}
+
+pick_side_reveal() {
+    # A column shows its panel once the focus has gone past it.
+    local k
+    for ((k=0; k<${#PICK_PATH[@]}; k++)); do
+        ((!PICK_LAYOUT_FOCUS || PICK_LAYOUT_FOCUS > k + 1)) || break
+        [[ ${PICK_LAYOUT_KIND[${PICK_PATH[k]}]} != side ]] || PICK_SIDE_SHOWN[PICK_PATH[k]]=1
+    done
+}
+
+pick_side_panel() {
+    # Shows or hides the panel of the focused column.
+    local g=${PICK_PATH[PICK_LAYOUT_FOCUS - 1]}
+    if [[ -n ${PICK_SIDE_SHOWN[g]-} ]]; then unset 'PICK_SIDE_SHOWN[g]'; else PICK_SIDE_SHOWN[g]=1; fi
 }
 
 pick_on_submit_page() {
@@ -480,7 +499,13 @@ pick_layout_action() {
         case $PICK_KEY_ACTION in left|right) PICK_KEY_ACTION= ;; esac
         return 0
     fi
-    if [[ $PICK_PRESSED == Esc || $PICK_KEY_ACTION == cancel ]] && ((level != 1)); then PICK_KEY_ACTION=leave; return 0; fi
+    if [[ $PICK_PRESSED == Esc || $PICK_KEY_ACTION == cancel ]]; then
+        # Esc hides a column's panel before it leaves the column.
+        if ((level)) && [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side && -n ${PICK_SIDE_SHOWN[${PICK_PATH[level - 1]}]-} ]] && ! pick_at_side_submit; then
+            PICK_KEY_ACTION=panel; return 0
+        fi
+        if ((level != 1)); then PICK_KEY_ACTION=leave; return 0; fi
+    fi
     if pick_at_opens; then
         case $PICK_KEY_ACTION in toggle|edit|submit) PICK_KEY_ACTION=opens; return 0 ;; esac
     fi
@@ -504,7 +529,8 @@ pick_layout_action() {
                 else
                     case $PICK_KEY_ACTION in
                         prev_value|next_value) PICK_KEY_ACTION= ;;
-                        right|toggle|edit|submit) PICK_KEY_ACTION=open ;;
+                        toggle) PICK_KEY_ACTION=panel ;;
+                        right|edit|submit) PICK_KEY_ACTION=open ;;
                         prev_group|next_group) PICK_LAYOUT_FOCUS=0 ;;
                     esac
                 fi

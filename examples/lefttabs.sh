@@ -1,10 +1,11 @@
 #!/bin/bash
-# Tabs in a left column, each opening into a panel of key rows. Right and
-# Space turn a key through default, off, and the keys entered, Enter enters a
-# new one, and Left returns to the column. The unified key sets the key of
-# every application that is not locked, labels warn where an application's
-# key differs from it, and a locked one is red. Submit is an item of the
-# column that shows the changes and submits on Enter. Right opens the diff.
+# Tabs in a left column, each opening into a panel of key rows; Space shows
+# the panel in place of the tabs' descriptions. Right and Space turn a key
+# through default, off, and the keys entered, Enter enters a new one, and Left
+# returns to the column. The unified key sets the key of every application
+# that is not locked, labels warn where an application's key differs from it,
+# and a locked one is red. Submit is an item of the column that shows the
+# changes and submits on Enter. Right opens the diff.
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P) || exit 1
 source "$ROOT/lib/bash-prompts.sh" || exit 2
 
@@ -32,14 +33,15 @@ row() {
     PICK_CELLS[i]=$PICK_TEXT
 }
 action() {
-    # $1 = ID, $2 = label, $3 = group of its tab, then default:current for
-    # VS Code, iTerm2, Codex, and Chrome, which is locked.
+    # $1 = ID, $2 = label, $3 = group of its tab, $4 = description, then
+    # default:current for VS Code, iTerm2, Codex, and Chrome, which is locked.
     local u=${#PICK_ID[@]} app spec
     local -a apps=(vscode 'VS Code' iterm 'iTerm2' codex 'Codex' chrome 'Chrome')
     pick_group "$1" "$2" "$3"
+    PICK_GROUP_DESCRIPTION[${#PICK_GROUP_ID[@]} - 1]=$4
     pick_group "$1-apps" 'Applications' "$1"
     row "$1" 'Unified' "$1" '' default unified
-    shift 3
+    shift 4
     for ((app=0; app<8; app+=2)); do
         spec=$1
         shift
@@ -71,12 +73,12 @@ on_change() {
 }
 
 pick_group windows 'Tabs & windows'
-action new-tab 'New tab' windows cmd+t:default cmd+t:default cmd+t:default cmd+t:default
-action close-tab 'Close tab' windows cmd+w:default cmd+w:default cmd+w:default cmd+w:default
+action new-tab 'New tab' windows 'Open a tab in the current window' cmd+t:default cmd+t:default cmd+t:default cmd+t:default
+action close-tab 'Close tab' windows 'Close the current tab' cmd+w:default cmd+w:default cmd+w:default cmd+w:default
 pick_group commands 'Find & commands'
-action find 'Find' commands cmd+f:default cmd+f:option+f cmd+f:default cmd+f:default
-action find-next 'Find next' commands cmd+g:default cmd+g:default cmd+g:default cmd+g:default
-action palette 'Command palette' commands shift+cmd+p:default shift+cmd+o:default cmd+k:default cmd+l:default
+action find 'Find' commands 'Search the current view' cmd+f:default cmd+f:option+f cmd+f:default cmd+f:default
+action find-next 'Find next' commands 'Go to the next match' cmd+g:default cmd+g:default cmd+g:default cmd+g:default
+action palette 'Command palette' commands 'Run any command by name' shift+cmd+p:default shift+cmd+o:default cmd+k:default cmd+l:default
 pick_group submit 'Submit'
 
 if pick_choices; then

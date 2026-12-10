@@ -77,6 +77,7 @@ pick_hint() {
         # its submit item submits instead.
         if [[ ${PICK_LAYOUT_KIND[${PICK_PATH[level - 1]}]} == side ]]; then
             move=tab; verbs[14]=-; verbs[15]=open
+            help[6]=${PICK_KEY_HELP[6]}; help[7]=${PICK_KEY_HELP[7]}
             if pick_at_side_submit; then
                 if ! pick_inplace_review || [[ $PICK_REVIEW_STATE == running ]]; then verbs[15]=-; fi
                 verbs[6]=submit
@@ -85,6 +86,9 @@ pick_hint() {
                     [[ ${help[6]} == off ]] && help[6]=${help[i]} || help[6]="${help[6]}/${help[i]}"
                     help[i]=off
                 done
+            else
+                # Toggle shows or hides the panel; Edit and Submit open the tab.
+                verbs[6]=panel
             fi
         else
             verbs[10]=open

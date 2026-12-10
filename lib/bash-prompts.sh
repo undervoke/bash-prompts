@@ -22,6 +22,8 @@
 #   PICK_GROUP_FAVORITES[k] label of a favorites subhead atop the left column
 #     of the side container at PICK_GROUP_ID[k]. The Favorite key there moves
 #     the focused left tab under it, as 'section - label', or back.
+#   PICK_GROUP_DESCRIPTION[k] text beside the left tab at PICK_GROUP_ID[k]
+#     while its column's panel is hidden.
 #   PICK_GROUP_OPENS[k] 1 makes the group at PICK_GROUP_ID[k], a tab or left
 #     tab without items, an entry that opens a screen: Toggle, Edit, or Submit
 #     on it or on its empty page returns 4 with PICK_TAB set to its ID. The
@@ -219,8 +221,10 @@
 # keys Toggle edits. Both run an action on a submit entry. In a tab bar
 # Left/Right switch entries, from the rows of its page too; Down, Toggle,
 # Edit, and Submit go one level in, and Up goes out. In a left column Up/Down
-# switch entries, Right, Toggle, Edit, and Submit go in, and Up from the
-# first entry or Left reaches its parent. Up from the first row focuses the
+# switch entries, Toggle shows or hides the panel beside it, Right, Edit, and
+# Submit go in, Esc hides the panel before going out, and Up from the first
+# entry or Left reaches its parent. A column starts with the focus and its
+# panel hidden, and shows the panel once the focus goes in. Up from the first row focuses the
 # innermost tab bar; Left from rows focuses their left column instead, when
 # that is the innermost container. Esc and the Cancel keys go out a level,
 # or cancel at the top, returning 3 with PICK_BACK.

@@ -169,12 +169,24 @@ pick_plan_frame() {
     done
 }
 
+pick_count_search_boxes() {
+    # Counts the search boxes on the path, and the page's unless it is hidden.
+    local k
+    search_boxes=0
+    if ((PICK_SEARCH_ENABLED && (!bare || folded))) && ! pick_on_submit_page; then
+        for ((k=0; k<depth; k++)); do
+            if [[ -n ${PICK_SEARCH_BOX[${PICK_PATH[k]}]-} ]]; then search_boxes=$((search_boxes + 1)); fi
+        done
+        if ((!folded)) && [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then search_boxes=$((search_boxes + 1)); fi
+    fi
+}
+
 pick_render() {
     # Composes a page and its containers, then paints once. An interrupt
     # means the terminal is already restored and no new frame should start.
     [[ -z ${PICK_GOT_SIGNAL:-} ]] || return 1
     local rows cols width h d total drow title counter= pinned avail inner outer show_title show_columns
-    local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 k frame_at=0 content
+    local msg_rows msg_style hint_rows tab_spacer spacer msg_spacer depth=${#PICK_PATH[@]} bare=0 folded=0 k frame_at=0 content
     local search_boxes=0 search_rows=0 page_box=$PICK_ROOT box_width box_end review=0 menu=0 menu_rows=0 below=0 detail=-1
     local -a layout_mode=() layout_width=() layout_head=() layout_top=() layout_room=() layout_indent=() layout_light=()
     local -a layout_cells=() layout_column=() layout_active_row=()
@@ -206,16 +218,22 @@ pick_render() {
     if pick_at_side_submit; then bare=1; depth=1; page_box=$PICK_SUBMIT_GROUP; fi
     if pick_inplace_review && pick_at_submit_entry; then review=1; fi
     if ((PICK_SEARCH_EMPTY == 0 && depth)); then page_box=$PICK_SUBMIT_GROUP; fi
-    if ((PICK_SEARCH_ENABLED && !bare)) && ! pick_on_submit_page; then
-        for ((k=0; k<depth; k++)); do
-            if [[ -n ${PICK_SEARCH_BOX[${PICK_PATH[k]}]-} ]]; then search_boxes=$((search_boxes + 1)); fi
-        done
-        if [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then search_boxes=$((search_boxes + 1)); fi
-    fi
+    pick_count_search_boxes
     # A menu for the focused row takes the rows below it: its choices in a
     # box, or on one line when the box does not fit.
     if ((${#PICK_ROW_MENU[@]} && PICK_AT >= 0 && !bare && !review)); then menu_rows=3; fi
     pick_plan_frame "$rows" "$width"
+    if ((!bare)); then
+        # A column whose panel is hidden ends the frame, laid out as if
+        # every panel showed.
+        for ((k=0; k<depth; k++)); do
+            [[ ${layout_mode[k]} == side && -z ${PICK_SIDE_SHOWN[${PICK_PATH[k]}]-} ]] || continue
+            bare=1; folded=1; depth=$((k + 1)); menu_rows=0
+            pick_count_search_boxes
+            pick_plan_frame "$rows" "$width"
+            break
+        done
+    fi
     total=${#PICK_DKIND[@]}
     below=$menu
     # The focused row's detail lines take list rows, unless its menu is open.
@@ -261,7 +279,7 @@ pick_render() {
     elif ((show_title)); then pick_frame_row "$PICK_CLIPPED$counter" "$PICK_STYLE_TITLE"; fi
     frame_at=$content
     ((tab_spacer)) && pick_frame_row ''
-    if ((search_rows)) && [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then pick_search_frame "$page_box" "$inner"; fi
+    if ((search_rows && !folded)) && [[ -n ${PICK_SEARCH_BOX[page_box]-} ]]; then pick_search_frame "$page_box" "$inner"; fi
     if ((review)); then
         if ((bare)); then pick_review_frame "$inner" "$((avail + 1))"
         else pick_submit_frame "$inner" "$((avail + 1))"; fi
@@ -620,7 +638,7 @@ pick_side_list() {
     cells=${PICK_SIDE_WIDTH[group]}
     layout_active_row[level]=$at
     layout_cells[level]=$((cells <= max ? cells : max))
-    if ((g == PICK_SUBMIT_GROUP)); then
+    if ((g == PICK_SUBMIT_GROUP || (folded && level == depth - 1))); then
         layout_column[level]=${PICK_SIDE_LINES[group]}
     else
         lines=(${PICK_SIDE_LINES[group]})
@@ -720,7 +738,7 @@ pick_side_cell() {
             ;;
         tab|active) ;;
         header|favorites) indent=2 role=GROUP ;;
-        submit) indent=2; ((!$3 || !bare)) || role=TAB ;;
+        submit) indent=2; ((!$3 || !bare)) || [[ ${1#*:} != "$active" ]] || role=TAB ;;
         *) printf -v PICK_TEXT '%*s' "$cells" ''; PICK_TEXT+="$wall "; return 0 ;;
     esac
     local g=${1#*:} cols=$((cells - indent - 2))
@@ -743,6 +761,9 @@ pick_side_cell() {
         lead=$PICK_BOX_V${lead#?}
         role=FOCUS
         ((!$3)) || role=TAB
+    elif ((folded && g == active)); then
+        role=FOCUS
+        ((!$3)) || role=TAB
     fi
     # Without reverse video the focus shows as a mark.
     [[ $role != TAB || -n $PICK_STYLE_TAB ]] || { lead=${lead%?}; seg="> $label "; }
@@ -757,8 +778,9 @@ pick_wrap_side() {
     # $1 = path index, $2 = group, $3 = focus. Wraps the block with the
     # panel and a column that scrolls to keep the active entry in view.
     local level=$1 group=$2 top=${layout_top[$1]} cells=${layout_cells[$1]} cols=${layout_width[$1]}
-    local width start n end r d off=0 edge= wall= blank side=$PICK_BOX_V span=3 cap limit IFS=' '
+    local width start n end r d off=0 edge= wall= blank side=$PICK_BOX_V span=3 cap limit cell IFS=' '
     local -a column=(${layout_column[level]}) entries=(${PICK_ENTRIES[group]})
+    local active=${entries[PICK_ENTRY_AT[group]]}
     width=$((cols - cells - 4))
     if ((outer && level == 0)); then edge="$PICK_BOX_V "; wall=" $PICK_BOX_V"; width=$((width - 4)); fi
     if ((bare)); then side=' '; span=1; fi
@@ -779,8 +801,15 @@ pick_wrap_side() {
     pick_frame_painted "$edge$blank$cap$wall"
     for ((r=0; r<n; r++)); do
         d=$((start + r))
-        pick_side_cell "${column[off + r]-}" "$cells" "$3"
+        cell=${column[off + r]-}
+        pick_side_cell "$cell" "$cells" "$3"
         PICK_FRAME_LEFT[d]=$edge$PICK_TEXT${PICK_FRAME_LEFT[d]-}
+        # A hidden panel leaves its room to the descriptions of the tabs.
+        if ((folded)) && [[ $cell == tab:* && -n ${PICK_GROUP_DESCRIPTION[${cell#tab:} - 1]-} ]]; then
+            pick_clip "${PICK_GROUP_DESCRIPTION[${cell#tab:} - 1]}" "$width"
+            PICK_FRAME[d]=$PICK_CLIPPED
+            PICK_FRAME_STYLE[d]=$PICK_STYLE_MUTED
+        fi
         PICK_FRAME_RIGHT[d]+=" $side$wall"
         [[ -n ${PICK_FRAME_WIDTH[d]+set} ]] || PICK_FRAME_WIDTH[d]=$width
     done
