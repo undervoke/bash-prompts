@@ -2,6 +2,12 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.31.0 - 2026-12-14
+
+- `PICK_DEPS_HIDE=1` hides a `pick_choices` row while one of its prerequisites is off or hidden this way; such a prerequisite counts as off for the row, and the row still shows in the list of changes.
+- `PICK_DEPS_TREE=1` draws tree branches before a `pick_choices` row whose prerequisite is shown in the same group.
+- The leave question no longer hides Stay or Leave when the prompt behind it hides its first or second row.
+
 ## 0.30.0 - 2026-12-10
 
 Columns, Enter, and keys now follow teakit 0.19.0.
