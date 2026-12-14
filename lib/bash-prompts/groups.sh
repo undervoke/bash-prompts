@@ -51,6 +51,8 @@ pick_group_is_tail() {
 }
 
 pick_walk_group() {
+    # $1 = group, $2 = 1 for search matches only, $3 = 1 to include the rows
+    # PICK_DEPS_HIDE hides.
     local g=$1 node child IFS=' '
     local -a tail=()
     # Tokens contain only internally generated numeric indices.
@@ -62,17 +64,18 @@ pick_walk_group() {
                 if pick_group_is_tail "${PICK_GID[child]}"; then
                     tail[${#tail[@]}]=$child
                 else
-                    pick_walk_group "$child" "${2:-0}"
+                    pick_walk_group "$child" "${2:-0}" "${3:-0}"
                 fi
                 ;;
             i*)
                 [[ ${PICK_HIDDEN[${node#i}]-} != 1 ]] || continue
+                [[ ${3:-0} == 1 || ${PICK_DEP_HIDDEN[${node#i}]:-0} != 1 ]] || continue
                 [[ ${2:-0} != 1 || -z ${PICK_SEARCH_HIDDEN[${node#i}]-} ]] || continue
                 PICK_FOCUS[${#PICK_FOCUS[@]}]=${node#i}
                 ;;
         esac
     done
-    for child in "${tail[@]}"; do pick_walk_group "$child" "${2:-0}"; done
+    for child in "${tail[@]}"; do pick_walk_group "$child" "${2:-0}" "${3:-0}"; done
     return 0
 }
 
@@ -263,6 +266,12 @@ pick_build_rows() {
         if [[ -n ${PICK_SEARCH_COUNT[0]+set} ]]; then
             PICK_FOCUS=()
             pick_walk_group "$PICK_ROOT" 1
+            # The search may match only hidden rows.
+            if ((!${#PICK_FOCUS[@]})); then
+                PICK_SEARCH_EMPTY=$PICK_ROOT
+                if ((!PICK_ROOT && PICK_SUBMIT_GROUP >= 0)); then PICK_PATH=(0); fi
+                return 0
+            fi
         elif [[ $PICK_MODE != choices || ${1-} == keep-width ]]; then pick_walk_group "$PICK_ROOT"; fi
     fi
     pick_apart_level "$PICK_ROOT"

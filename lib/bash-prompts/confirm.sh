@@ -247,7 +247,7 @@ pick_confirm_build() {
     PICK_CONFIRM_LINE=()
     PICK_CONFIRM_STYLE=()
     PICK_CONFIRM_SPANS=()
-    pick_walk_group 0
+    pick_walk_group 0 0 1
     for i in "${PICK_FOCUS[@]}"; do
         [[ ${PICK_RESULT[i]} != "${PICK_CURRENT[i]}" || -n ${PICK_REVIEW_NOTE[i]-} ]] || continue
         rows[${#rows[@]}]=$i

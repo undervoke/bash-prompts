@@ -77,6 +77,9 @@
 #   PICK_HIDDEN[i]  1 hides a row: it is not drawn, takes no focus, and is
 #     left out of the key check and the list of changes. It keeps its value
 #     and stays a prerequisite.
+#   PICK_DEPS_HIDE  1 hides a row while one of its prerequisites is off or
+#     hidden this way, and such a prerequisite counts as off for it. A row
+#     hidden this way still shows in the list of changes.
 #   PICK_EDIT[i]    function that Edit runs with the row index, such as
 #     pick_keybinding. It reads and sets PICK_VALUE and returns 0 to change the
 #     row. PICK_VALUES are then fixed values beside the edited one, and
@@ -278,6 +281,7 @@ PICK_REVIEW_MESSAGE=
 PICK_SEPARATOR_BEFORE=()
 PICK_SEPARATOR_LABEL=()
 PICK_DEPS=()
+PICK_DEPS_HIDE=0
 PICK_VALID=()
 PICK_DISABLED=()
 PICK_FOCUSABLE=()
@@ -361,6 +365,7 @@ PICK_CONFIRM_LINE=()
 PICK_CONFIRM_STYLE=()
 PICK_CONFIRM_SPANS=()
 PICK_DEP_ROWS=()
+PICK_DEP_HIDDEN=()
 PICK_ON=()
 PICK_MISSING=()
 PICK_WITHDRAWN=()

@@ -20,6 +20,7 @@ pick_prepare_choices() {
     # row indices once, because every change settles all rows again.
     local i j k value
     PICK_DEP_ROWS=()
+    PICK_DEP_HIDDEN=()
     PICK_EDITS=0
     PICK_KEY_ROWS=()
     PICK_KEPT_ROW=()
@@ -79,15 +80,22 @@ pick_settle() {
     PICK_SHOWN=()
     PICK_STUCK=()
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
-        PICK_RESULT[i]=; PICK_ON[i]=1; PICK_MISSING[i]=; PICK_WITHDRAWN[i]=0
+        PICK_RESULT[i]=; PICK_ON[i]=1; PICK_MISSING[i]=; PICK_WITHDRAWN[i]=0; PICK_DEP_HIDDEN[i]=0
         [[ ${PICK_VALID[i]:-1} != 0 ]] || continue
+        if [[ $PICK_DEPS_HIDE == 1 ]]; then
+            for j in ${PICK_DEP_ROWS[i]}; do
+                [[ ${PICK_ON[j]} == 0 || ${PICK_DEP_HIDDEN[j]} == 1 ]] || continue
+                PICK_DEP_HIDDEN[i]=1
+                break
+            done
+        fi
         value=${PICK_CHOICE[i]}
         current=${PICK_CURRENT[i]}
         off=${PICK_OFF[i]-}
         parked=${PICK_WHILE_OFF[i]-}
         if [[ -z ${PICK_DISABLED[i]:-} ]] && pick_focusable "$i"; then
             for j in ${PICK_DEP_ROWS[i]}; do
-                [[ ${PICK_ON[j]} == 0 ]] || continue
+                [[ ${PICK_ON[j]} == 0 || ${PICK_DEP_HIDDEN[j]} == 1 ]] || continue
                 PICK_MISSING[i]="${PICK_MISSING[i]} $j"
                 pick_csv_has "${PICK_CURRENT[j]}" "${PICK_OFF[j]-}" || PICK_WITHDRAWN[i]=1
             done
@@ -120,7 +128,7 @@ pick_settle() {
 pick_settle_state() {
     # Prints what pick_settle reads and writes. While it prints the same, a
     # settle would change nothing.
-    declare -p PICK_LABEL PICK_VALID PICK_HIDDEN PICK_CHOICE PICK_CURRENT PICK_OFF PICK_WHILE_OFF \
+    declare -p PICK_LABEL PICK_VALID PICK_HIDDEN PICK_DEPS_HIDE PICK_DEP_HIDDEN PICK_CHOICE PICK_CURRENT PICK_OFF PICK_WHILE_OFF \
         PICK_VALUES PICK_DISABLED PICK_FOCUSABLE PICK_DEP_ROWS PICK_KEY_ROWS PICK_KEYBINDING_SCOPE \
         PICK_RESULT PICK_ON PICK_MISSING PICK_WITHDRAWN PICK_SHOWN PICK_STUCK \
         PICK_CLASH PICK_CLASH_KEY PICK_HELD PICK_HELD_AS PICK_OWN 2>/dev/null || :
@@ -226,7 +234,7 @@ pick_follow_link() {
     # $1 = row; opens the page of the row its PICK_LINK names and focuses it.
     local j
     pick_find_id_into "${PICK_LINK[$1]}" j
-    ((j >= 0)) && [[ ${PICK_HIDDEN[j]-} != 1 ]] || return 0
+    ((j >= 0)) && [[ ${PICK_HIDDEN[j]-} != 1 && ${PICK_DEP_HIDDEN[j]:-0} != 1 ]] || return 0
     pick_show_page "${PICK_ITEM_PAGE[j]:-0}"
     PICK_LAYOUT_FOCUS=0
     pick_search_cursor "$j"
@@ -285,14 +293,14 @@ pick_edit_value() {
 pick_take_value() {
     # $1 = row, $2 = picked value; says what else it changed and whether the
     # key is taken, after any warning already shown.
-    local idx=$1 i changed=0 also= notes= hidden="${!PICK_HIDDEN[*]}=${PICK_HIDDEN[*]}"
+    local idx=$1 i changed=0 also= notes= hidden="${!PICK_HIDDEN[*]}=${PICK_HIDDEN[*]}/${PICK_DEP_HIDDEN[*]}"
     local -a before=("${PICK_RESULT[@]}")
     PICK_CHOICE[idx]=$2
     PICK_COUNTS_DIRTY=1
     [[ -z ${PICK_EDIT[idx]-} ]] || pick_keep "$idx" "$2"
     pick_settle
     pick_on_change "$idx"
-    [[ "${!PICK_HIDDEN[*]}=${PICK_HIDDEN[*]}" == "$hidden" ]] || pick_rebuild_rows
+    [[ "${!PICK_HIDDEN[*]}=${PICK_HIDDEN[*]}/${PICK_DEP_HIDDEN[*]}" == "$hidden" ]] || pick_rebuild_rows
     for ((i=0; i<${#PICK_LABEL[@]}; i++)); do
         [[ ${PICK_RESULT[i]} != "${before[i]}" ]] || continue
         changed=1
