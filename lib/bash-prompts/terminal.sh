@@ -163,6 +163,7 @@ pick_prepare_text() {
     PICK_BOX_TL=+; PICK_BOX_TR=+; PICK_BOX_BL=+; PICK_BOX_BR=+
     PICK_HEAVY_H='='; PICK_HEAVY_V='|'
     PICK_HEAVY_TL=+; PICK_HEAVY_TR=+; PICK_HEAVY_BL=+; PICK_HEAVY_BR=+
+    PICK_TREE_BRANCH='|-- '; PICK_TREE_LAST='`-- '; PICK_TREE_PIPE='|   '; PICK_TREE_SPACE='    '
     case ${LC_ALL:-${LC_CTYPE:-${LANG-}}} in
         *UTF-8*|*utf-8*|*UTF8*|*utf8*)
             PICK_ELLIPSIS='…'; PICK_ARROW='→'
@@ -171,6 +172,7 @@ pick_prepare_text() {
             PICK_BOX_TL='╭'; PICK_BOX_TR='╮'; PICK_BOX_BL='╰'; PICK_BOX_BR='╯'
             PICK_HEAVY_H='━'; PICK_HEAVY_V='┃'
             PICK_HEAVY_TL='┏'; PICK_HEAVY_TR='┓'; PICK_HEAVY_BL='┗'; PICK_HEAVY_BR='┛'
+            PICK_TREE_BRANCH='├── '; PICK_TREE_LAST='└── '; PICK_TREE_PIPE='│   '
             ;;
     esac
 }

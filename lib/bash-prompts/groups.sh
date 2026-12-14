@@ -242,10 +242,41 @@ pick_apart_key() {
     ((n <= PICK_APART_LEVEL)) || PICK_APART_KEY=${up[n - 1 - PICK_APART_LEVEL]}
 }
 
+pick_tree_prefixes() {
+    # With PICK_DEPS_TREE, sets PICK_TREE_PREFIX for the shown rows whose
+    # prerequisite is shown in the same group; the last such prerequisite is
+    # the parent.
+    local k i j p prefix IFS=' '
+    local -a shown=() parent=() last=()
+    PICK_TREE_PREFIX=()
+    [[ $PICK_MODE == choices && $PICK_DEPS_TREE == 1 ]] || return 0
+    for i in "${PICK_FOCUS[@]}"; do ((i >= ${#PICK_LABEL[@]})) || shown[i]=1; done
+    for i in "${PICK_FOCUS[@]}"; do
+        ((i < ${#PICK_LABEL[@]})) || continue
+        p=-1
+        for j in ${PICK_DEP_ROWS[i]-}; do
+            if [[ ${shown[j]-} == 1 && ${PICK_IGROUP[j]} == "${PICK_IGROUP[i]}" ]] && ((j > p)); then p=$j; fi
+        done
+        parent[i]=$p
+        ((p < 0)) || last[p]=$i
+    done
+    for i in "${PICK_FOCUS[@]}"; do
+        p=${parent[i]:--1}
+        ((p >= 0)) || continue
+        if ((last[p] == i)); then prefix=$PICK_TREE_LAST; else prefix=$PICK_TREE_BRANCH; fi
+        # Each ancestor with siblings below it continues its line.
+        for ((k=p; parent[k] >= 0; k=parent[k])); do
+            if ((last[parent[k]] == k)); then prefix=$PICK_TREE_SPACE$prefix; else prefix=$PICK_TREE_PIPE$prefix; fi
+        done
+        PICK_TREE_PREFIX[i]=$prefix
+    done
+}
+
 pick_build_rows() {
     local i j g k s common context level count apart=0
     local -a path=() previous=() reverse=()
     PICK_FOCUS=(); PICK_FOCUS_ROW=(); PICK_DKIND=(); PICK_DREF=(); PICK_DGROUP=()
+    PICK_TREE_PREFIX=()
     PICK_SEARCH_EMPTY=-1
     if pick_on_submit_page; then
         # The action rows follow the items, as pick_layout_submit numbered
@@ -261,6 +292,7 @@ pick_build_rows() {
         fi
         if [[ $PICK_MODE == choices && ${1-} != keep-width ]]; then
             pick_walk_group "$PICK_ROOT"
+            pick_tree_prefixes
             pick_measure_values
         fi
         if [[ -n ${PICK_SEARCH_COUNT[0]+set} ]]; then
@@ -272,7 +304,11 @@ pick_build_rows() {
                 if ((!PICK_ROOT && PICK_SUBMIT_GROUP >= 0)); then PICK_PATH=(0); fi
                 return 0
             fi
-        elif [[ $PICK_MODE != choices || ${1-} == keep-width ]]; then pick_walk_group "$PICK_ROOT"; fi
+            pick_tree_prefixes
+        elif [[ $PICK_MODE != choices || ${1-} == keep-width ]]; then
+            pick_walk_group "$PICK_ROOT"
+            pick_tree_prefixes
+        fi
     fi
     pick_apart_level "$PICK_ROOT"
 

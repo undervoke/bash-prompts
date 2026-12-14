@@ -390,7 +390,7 @@ pick_measure_values() {
     for i in "${PICK_FOCUS[@]}"; do
         ((i < ${#PICK_LABEL[@]})) || continue
         g=${PICK_IGROUP[i]}
-        pick_clip "${PICK_LABEL[i]}" 9999
+        pick_clip "${PICK_TREE_PREFIX[i]-}${PICK_LABEL[i]}" 9999
         width=$((PICK_WIDTH + 2 + 2 * (PICK_GLEVEL[g] - PICK_GLEVEL[PICK_ROOT])))
         ((width <= PICK_LABEL_CELLS)) || PICK_LABEL_CELLS=$width
         # Detail labels start a step inside the label and end two cells before
@@ -621,10 +621,19 @@ pick_value_line() {
         pick_row_names "$idx" "${PICK_CLASH[idx]}"
         notes="same key as $PICK_DEPNAMES${notes:+; $notes}"
     fi
-    pick_fit "${PICK_LABEL[idx]}" "$((PICK_VALUE_COLUMN - ${#lead}))"
+    local tree=${PICK_TREE_PREFIX[idx]-} start
+    pick_fit "$tree${PICK_LABEL[idx]}" "$((PICK_VALUE_COLUMN - ${#lead}))"
     PICK_ROW=$lead$PICK_FITTED
-    # The label's own style gives way to the row's after it.
-    [[ -z $tone ]] || spans="${#lead} $tone ${#PICK_ROW} $base "
+    start=$((${#lead} + ${#tree}))
+    ((start <= ${#PICK_ROW})) || start=${#PICK_ROW}
+    # The tree is dim on a plain row; the label's own style gives way to the
+    # row's after it.
+    if [[ -n $tree && $base == PLAIN ]]; then
+        spans="${#lead} MUTED $start ${tone:-$base} "
+        [[ -z $tone ]] || spans+="${#PICK_ROW} $base "
+    elif [[ -n $tone ]]; then
+        spans="$start $tone ${#PICK_ROW} $base "
+    fi
     if ((${#PICK_CELL_COLUMNS[@]})); then
         pick_split_cells "${PICK_CELLS[idx]-}"
         pick_fit_cells
