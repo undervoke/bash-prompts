@@ -2,6 +2,10 @@
 
 The release workflow publishes the section headed `## <version> - <date>` as the notes of that version's GitHub Release.
 
+## 0.32.0 - 2026-12-17
+
+- `pick_keybinding` accepts Tab and Shift+Tab without a modifier, as it does Home, End, Page Up, and Page Down.
+
 ## 0.31.0 - 2026-12-14
 
 - `PICK_DEPS_HIDE=1` hides a `pick_choices` row while one of its prerequisites is off or hidden this way; such a prerequisite counts as off for the row, and the row still shows in the list of changes.
